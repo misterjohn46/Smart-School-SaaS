@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Illuminate\Support\Facades\Auth;
+use App\Http\Controllers\SchoolWebsiteController;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
@@ -11,9 +11,9 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 | Tenant Routes
 |--------------------------------------------------------------------------
 |
-| Hanya memuat halaman akar domain sekolah. Seluruh rute aplikasi lain berada
-| di routes/web.php dan sudah tenant-aware karena grup middleware `web`
-| memasang App\Http\Middleware\InitializeTenancyUnlessCentralDomain.
+| Memuat halaman akar (Landing Page Publik) domain/custom domain sekolah.
+| Seluruh rute aplikasi lain berada di routes/web.php dan sudah tenant-aware
+| karena grup middleware `web` memasang InitializeTenancyUnlessCentralDomain.
 |
 | Rute `/` di routes/web.php dibatasi Route::domain(central_domains), sehingga
 | akar domain sekolah ditangani di sini.
@@ -21,9 +21,5 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 */
 
 Route::middleware(['web', PreventAccessFromCentralDomains::class])->group(function () {
-    Route::get('/', function () {
-        return Auth::check()
-            ? redirect()->route('dashboard')
-            : redirect()->route('login');
-    })->name('tenant.home');
+    Route::get('/', [SchoolWebsiteController::class, 'landing'])->name('tenant.home');
 });

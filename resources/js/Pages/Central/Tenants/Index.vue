@@ -5,6 +5,14 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 
 const props = defineProps({
     tenants: Object,
+    centralDomain: {
+        type: String,
+        default: 'localhost',
+    },
+    vpsIp: {
+        type: String,
+        default: '38.47.176.199',
+    },
     filters: Object,
     stats: Object,
     flash: Object,
@@ -28,6 +36,7 @@ const handleSearch = () => {
 // Modal State
 const showCreateModal = ref(false);
 const showEditModal = ref(false);
+const showDomainModal = ref(false);
 const showCredsModal = ref(!!props.flash?.credentials);
 const activeCredentials = ref(props.flash?.credentials || null);
 const selectedTenant = ref(null);
@@ -49,6 +58,46 @@ const editForm = useForm({
     admin_phone: '',
     trial_ends_at: '',
 });
+
+const domainForm = useForm({
+    domain: '',
+});
+
+const openDomainModal = (tenant) => {
+    selectedTenant.value = tenant;
+    domainForm.reset();
+    domainForm.clearErrors();
+    showDomainModal.value = true;
+};
+
+const submitAddDomain = () => {
+    if (!selectedTenant.value) return;
+    domainForm.post(route('central.tenants.domains.store', selectedTenant.value.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            domainForm.reset();
+            const updated = (props.tenants?.data || []).find((t) => t.id === selectedTenant.value.id);
+            if (updated) {
+                selectedTenant.value = updated;
+            }
+        },
+    });
+};
+
+const triggerDeleteDomain = (dom) => {
+    if (!selectedTenant.value) return;
+    if (confirm(`Lepas domain "${dom.domain}" dari sekolah ini?`)) {
+        router.delete(route('central.tenants.domains.destroy', [selectedTenant.value.id, dom.id]), {
+            preserveScroll: true,
+            onSuccess: () => {
+                const updated = (props.tenants?.data || []).find((t) => t.id === selectedTenant.value.id);
+                if (updated) {
+                    selectedTenant.value = updated;
+                }
+            },
+        });
+    }
+};
 
 const submitCreate = () => {
     createForm.post(route('central.tenants.store'), {
@@ -261,9 +310,18 @@ const isTrialActive = (dateStr) => {
                                     </div>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                        {{ tenant.domains && tenant.domains[0] ? tenant.domains[0].domain : '-' }}
-                                    </span>
+                                    <div class="flex flex-col gap-1 items-start">
+                                        <a
+                                            v-for="dom in (tenant.domains || [])"
+                                            :key="dom.id"
+                                            :href="'https://' + dom.domain"
+                                            target="_blank"
+                                            class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 border border-slate-200 dark:border-slate-700 hover:underline"
+                                        >
+                                            {{ dom.domain }}
+                                        </a>
+                                        <span v-if="!tenant.domains || tenant.domains.length === 0" class="text-slate-400">-</span>
+                                    </div>
                                 </td>
                                 <td class="py-3.5 px-4 font-medium text-slate-800 dark:text-slate-200">
                                     {{ tenant.admin_name }}
@@ -302,6 +360,15 @@ const isTrialActive = (dateStr) => {
                                         >
                                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                            </svg>
+                                        </button>
+                                        <button
+                                            @click="openDomainModal(tenant)"
+                                            title="Kelola Custom Domain"
+                                            class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition"
+                                        >
+                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
                                             </svg>
                                         </button>
                                         <button
@@ -519,6 +586,72 @@ const isTrialActive = (dateStr) => {
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+
+        <!-- ===== MODAL KELOLA CUSTOM DOMAIN SEKOLAH ===== -->
+        <div v-if="showDomainModal && selectedTenant" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4 text-xs">
+                <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Custom Domain Sekolah</h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">{{ selectedTenant.school_name }}</p>
+                    </div>
+                    <button @click="showDomainModal = false" class="text-slate-400 hover:text-slate-500">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Daftar Domain Terdaftar -->
+                <div class="space-y-2">
+                    <label class="block font-bold text-slate-700 dark:text-slate-200">Domain Aktif Sekolah Ini</label>
+                    <div
+                        v-for="dom in (selectedTenant.domains || [])"
+                        :key="dom.id"
+                        class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    >
+                        <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">{{ dom.domain }}</span>
+                        <button
+                            v-if="(selectedTenant.domains || []).length > 1"
+                            @click="triggerDeleteDomain(dom)"
+                            class="text-rose-600 hover:underline font-semibold"
+                        >
+                            Lepas
+                        </button>
+                        <span v-else class="text-[10px] text-emerald-600 font-bold">Domain Utama</span>
+                    </div>
+                </div>
+
+                <!-- Form Tambah Custom Domain -->
+                <form @submit.prevent="submitAddDomain" class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <label class="block font-bold text-slate-700 dark:text-slate-200">Tambah Custom Domain Baru</label>
+                    <div class="flex gap-2">
+                        <input
+                            v-model="domainForm.domain"
+                            type="text"
+                            required
+                            placeholder="contoh: sman1maju.sch.id atau portal.sman1maju.sch.id"
+                            class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-mono"
+                        />
+                        <button
+                            type="submit"
+                            :disabled="domainForm.processing"
+                            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold disabled:opacity-50"
+                        >
+                            Tautkan
+                        </button>
+                    </div>
+                    <div v-if="domainForm.errors.domain" class="text-rose-500 text-[11px]">{{ domainForm.errors.domain }}</div>
+                </form>
+
+                <!-- Panduan DNS & CloudPanel -->
+                <div class="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
+                    <p class="font-bold text-indigo-700 dark:text-indigo-300">Panduan Setup DNS Sekolah:</p>
+                    <p>1. Minta sekolah mengarahkan <strong>A Record</strong> domain/subdomain mereka ke IP VPS: <code class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-bold">{{ vpsIp }}</code> (atau CNAME ke <code class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-bold">{{ centralDomain }}</code>).</p>
+                    <p>2. Tambahkan domain tersebut di panel web server VPS (CloudPanel / Nginx) dan aktifkan SSL Let's Encrypt agar HTTPS berjalan normal.</p>
+                </div>
             </div>
         </div>
 

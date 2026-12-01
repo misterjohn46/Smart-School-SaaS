@@ -15,6 +15,7 @@ use App\Models\StudentProfile;
 use App\Models\Subject;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -394,11 +395,15 @@ class LearningController extends Controller
         SchoolAnnouncement::create([
             'author_id' => $request->user()->id,
             'title' => $validated['title'],
+            'slug' => Str::slug($validated['title']).'-'.Str::lower(Str::random(5)),
+            'post_type' => 'pengumuman',
+            'visibility' => 'internal',
             'content' => $validated['content'],
             'category' => $validated['category'],
             'target_audience' => $validated['target_audience'],
             'is_pinned' => $validated['is_pinned'] ?? false,
             'is_published' => $validated['is_published'] ?? true,
+            'published_at' => ($validated['is_published'] ?? true) ? now() : null,
         ]);
 
         return back()->with('status', "Pengumuman '{$validated['title']}' berhasil dipublikasikan!");

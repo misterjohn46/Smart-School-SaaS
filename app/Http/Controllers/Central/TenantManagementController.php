@@ -10,7 +10,9 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\Permission\Models\Role;
@@ -42,6 +44,8 @@ class TenantManagementController extends Controller
 
         return Inertia::render('Central/Tenants/Index', [
             'tenants' => $tenants,
+            'centralDomain' => config('tenancy.central_domains.0', 'localhost'),
+            'vpsIp' => (string) (config('app.vps_ip') ?: request()->server('SERVER_ADDR') ?: '38.47.176.199'),
             'filters' => [
                 'search' => $search,
             ],
@@ -175,5 +179,67 @@ class TenantManagementController extends Controller
                 'login_url' => url('/login'),
             ],
         ]);
+    }
+
+    /**
+     * Tambahkan Custom Domain atau Subdomain Tambahan untuk Sekolah.
+     */
+    public function storeDomain(Request $request, string $id): RedirectResponse
+    {
+        $tenant = Tenant::findOrFail($id);
+
+        $rawDomain = (string) $request->input('domain', '');
+        $normalized = Str::lower(trim(preg_replace('#^https?://#i', '', $rawDomain) ?? ''));
+        $normalized = rtrim(explode('/', $normalized)[0], '.');
+
+        $centralDomains = array_map(
+            static fn ($d): string => Str::lower((string) $d),
+            (array) config('tenancy.central_domains', [])
+        );
+
+        Validator::make(
+            ['domain' => $normalized],
+            [
+                'domain' => [
+                    'required',
+                    'string',
+                    'max:255',
+                    'regex:/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/',
+                    Rule::notIn($centralDomains),
+                    'unique:domains,domain',
+                ],
+            ],
+            [
+                'domain.regex' => 'Format domain tidak valid (contoh: sman1maju.sch.id atau portal.sman1maju.sch.id).',
+                'domain.not_in' => 'Domain utama platform SaaS tidak dapat dipakai sebagai domain sekolah.',
+                'domain.unique' => 'Domain tersebut sudah terdaftar oleh sekolah lain.',
+            ]
+        )->validate();
+
+        $tenant->domains()->create([
+            'domain' => $normalized,
+        ]);
+
+        return back()->with('success', "Domain '{$normalized}' berhasil ditautkan ke {$tenant->school_name}.");
+    }
+
+    /**
+     * Hapus Domain Tertentu dari Sekolah (Minimal Sisakan 1 Domain Aktif).
+     */
+    public function destroyDomain(string $id, int|string $domainId): RedirectResponse
+    {
+        $tenant = Tenant::findOrFail($id);
+
+        if ($tenant->domains()->count() <= 1) {
+            return back()->withErrors([
+                'domain' => 'Sekolah wajib memiliki minimal 1 domain aktif.',
+            ]);
+        }
+
+        $domain = $tenant->domains()->whereKey($domainId)->firstOrFail();
+        $domainName = $domain->domain;
+        $domain->delete();
+
+        return back()->with('success', "Domain '{$domainName}' berhasil dilepas dari {$tenant->school_name}.");
     }
 }

@@ -20,6 +20,8 @@ class SchoolAnnouncement extends Model
     protected $casts = [
         'is_pinned' => 'boolean',
         'is_published' => 'boolean',
+        'event_date' => 'date',
+        'published_at' => 'datetime',
     ];
 
     /** @return BelongsTo<User, $this> */

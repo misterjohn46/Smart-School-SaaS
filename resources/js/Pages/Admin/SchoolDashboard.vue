@@ -34,6 +34,7 @@ const adminMenus = [
     { label: 'Dompet Digital Siswa', route: 'wallet.index', icon: 'wallet' },
     { label: 'E-Kantin & Stand', route: 'canteen.index', icon: 'shopping-bag' },
     { label: 'PPDB Murid Baru', route: 'academic.ppdb.index', icon: 'users' },
+    { label: 'Website & Berita Sekolah', route: 'academic.website.index', icon: 'globe' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
     { isHeader: true, label: 'Master Data Akademik' },
     { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },

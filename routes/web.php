@@ -22,6 +22,7 @@ use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PpdbController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\SchoolWebsiteController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentViolationController;
 use App\Http\Controllers\SubjectController;
@@ -75,6 +76,15 @@ foreach ($centralDomains as $index => $domain) {
         }
     });
 }
+
+/*
+| Berita & Media Publik per Sekolah (Landing Page "/" sekolah ditangani di routes/tenant.php)
+*/
+Route::get('/berita', [SchoolWebsiteController::class, 'newsIndex'])->name('school.news.index');
+Route::get('/berita/{slug}', [SchoolWebsiteController::class, 'newsShow'])->name('school.news.show');
+Route::get('/school-media/{path}', [SchoolWebsiteController::class, 'media'])
+    ->where('path', '[a-zA-Z0-9\/_.-]+')
+    ->name('school.media');
 
 /*
 | PPDB Penerimaan Peserta Didik Baru (Portal Publik Calon Siswa & Wali Murid)
@@ -193,6 +203,13 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
     Route::put('/academic/subjects/{id}', [SubjectController::class, 'update'])->name('academic.subjects.update');
     Route::delete('/academic/subjects/{id}', [SubjectController::class, 'destroy'])->name('academic.subjects.destroy');
     Route::post('/academic/subjects/{id}/toggle', [SubjectController::class, 'toggleStatus'])->name('academic.subjects.toggle');
+
+    // Manajemen Website Profil Sekolah & Publikasi Berita/Kegiatan/Pengumuman
+    Route::get('/academic/website', [SchoolWebsiteController::class, 'adminIndex'])->name('academic.website.index');
+    Route::post('/academic/website/profile', [SchoolWebsiteController::class, 'updateProfile'])->name('academic.website.profile.update');
+    Route::post('/academic/website/posts', [SchoolWebsiteController::class, 'storePost'])->name('academic.website.posts.store');
+    Route::post('/academic/website/posts/{id}', [SchoolWebsiteController::class, 'updatePost'])->name('academic.website.posts.update');
+    Route::delete('/academic/website/posts/{id}', [SchoolWebsiteController::class, 'destroyPost'])->name('academic.website.posts.destroy');
 
     // Modul Pengaturan Jadwal Pelajaran (Admin, Kepala Sekolah, Operator)
     Route::post('/academic/schedules', [ScheduleController::class, 'store'])->name('academic.schedules.store');
@@ -392,6 +409,8 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('central')->name('centra
     Route::put('/tenants/{id}', [TenantManagementController::class, 'update'])->name('tenants.update');
     Route::delete('/tenants/{id}', [TenantManagementController::class, 'destroy'])->name('tenants.destroy');
     Route::post('/tenants/{id}/sync-admin', [TenantManagementController::class, 'syncAdmin'])->name('tenants.sync-admin');
+    Route::post('/tenants/{id}/domains', [TenantManagementController::class, 'storeDomain'])->name('tenants.domains.store');
+    Route::delete('/tenants/{id}/domains/{domainId}', [TenantManagementController::class, 'destroyDomain'])->name('tenants.domains.destroy');
 
     Route::get('/plans', [PlanManagementController::class, 'index'])->name('plans.index');
     Route::post('/plans', [PlanManagementController::class, 'store'])->name('plans.store');

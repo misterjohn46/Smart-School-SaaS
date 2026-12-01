@@ -175,4 +175,60 @@ class CentralTenantManagementTest extends TestCase
         $this->post(route('central.tenants.store'), [])->assertForbidden();
         $this->post(route('central.plans.store'), [])->assertForbidden();
     }
+
+    public function test_super_admin_can_attach_and_detach_custom_domain_for_tenant(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        $tenant = new Tenant([
+            'school_name' => 'SMK Negeri 1 Nusantara',
+            'npsn' => '30405060',
+            'admin_name' => 'Admin SMK1',
+            'admin_email' => 'admin@smkn1nusantara.sch.id',
+        ]);
+        $tenant->requestedDomain = 'smkn1.localhost';
+        $tenant->save();
+
+        // Tambah custom domain dengan normalisasi https:// & uppercase
+        $this->post(route('central.tenants.domains.store', $tenant->id), [
+            'domain' => 'https://Portal.SMKN1Nusantara.sch.id/',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('domains', [
+            'tenant_id' => $tenant->id,
+            'domain' => 'portal.smkn1nusantara.sch.id',
+        ]);
+
+        // Lepas domain pertama (diizinkan karena masih tersisa custom domain)
+        $firstDomain = $tenant->domains()->where('domain', 'smkn1.localhost')->firstOrFail();
+        $this->delete(route('central.tenants.domains.destroy', [$tenant->id, $firstDomain->id]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('domains', ['id' => $firstDomain->id]);
+
+        // Domain terakhir tidak boleh dilepas
+        $lastDomain = $tenant->domains()->firstOrFail();
+        $this->delete(route('central.tenants.domains.destroy', [$tenant->id, $lastDomain->id]))
+            ->assertSessionHasErrors('domain');
+
+        $this->assertDatabaseHas('domains', ['id' => $lastDomain->id]);
+    }
+
+    public function test_super_admin_cannot_attach_central_domain_as_tenant_custom_domain(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        $tenant = Tenant::create([
+            'school_name' => 'SMA Harapan',
+            'npsn' => '40506070',
+            'admin_name' => 'Admin Harapan',
+            'admin_email' => 'admin@harapan.sch.id',
+        ]);
+
+        $centralDomain = (string) config('tenancy.central_domains.0', '127.0.0.1');
+
+        $this->post(route('central.tenants.domains.store', $tenant->id), [
+            'domain' => $centralDomain,
+        ])->assertSessionHasErrors('domain');
+    }
 }
