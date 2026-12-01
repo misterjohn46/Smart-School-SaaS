@@ -297,6 +297,16 @@ Route::middleware(['auth', $roleTeaching])->group(function () {
     Route::post('/academic/journals', [TeachingJournalController::class, 'store'])->name('academic.journals.store');
     Route::put('/academic/journals/{id}', [TeachingJournalController::class, 'update'])->name('academic.journals.update');
     Route::delete('/academic/journals/{id}', [TeachingJournalController::class, 'destroy'])->name('academic.journals.destroy');
+
+    // Bank CP, TP & ATP Kurikulum Merdeka (Terintegrasi dengan Jurnal Mengajar)
+    Route::post('/academic/curriculum-outcomes', [TeachingJournalController::class, 'storeOutcome'])->name('academic.curriculum-outcomes.store');
+    Route::put('/academic/curriculum-outcomes/{id}', [TeachingJournalController::class, 'updateOutcome'])->name('academic.curriculum-outcomes.update');
+    Route::delete('/academic/curriculum-outcomes/{id}', [TeachingJournalController::class, 'destroyOutcome'])->name('academic.curriculum-outcomes.destroy');
+
+    Route::post('/academic/learning-objectives', [TeachingJournalController::class, 'storeObjective'])->name('academic.learning-objectives.store');
+    Route::put('/academic/learning-objectives/{id}', [TeachingJournalController::class, 'updateObjective'])->name('academic.learning-objectives.update');
+    Route::delete('/academic/learning-objectives/{id}', [TeachingJournalController::class, 'destroyObjective'])->name('academic.learning-objectives.destroy');
+    Route::post('/academic/learning-objectives/reorder', [TeachingJournalController::class, 'reorderObjectives'])->name('academic.learning-objectives.reorder');
 });
 
 Route::middleware(['auth', $roleCounseling])->group(function () {

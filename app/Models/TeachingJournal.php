@@ -9,6 +9,7 @@ use App\Traits\HasObfuscatedId;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class TeachingJournal extends Model
 {
@@ -20,6 +21,8 @@ class TeachingJournal extends Model
     protected $casts = [
         'date' => 'date',
         'verified_at' => 'datetime',
+        'meeting_number' => 'integer',
+        'jp_count' => 'integer',
         'attendance_present' => 'integer',
         'attendance_sick' => 'integer',
         'attendance_permission' => 'integer',
@@ -54,6 +57,19 @@ class TeachingJournal extends Model
     public function lessonSchedule(): BelongsTo
     {
         return $this->belongsTo(LessonSchedule::class);
+    }
+
+    /** @return BelongsTo<LearningMaterial, $this> */
+    public function learningMaterial(): BelongsTo
+    {
+        return $this->belongsTo(LearningMaterial::class);
+    }
+
+    /** @return BelongsToMany<LearningObjective, $this> */
+    public function learningObjectives(): BelongsToMany
+    {
+        return $this->belongsToMany(LearningObjective::class, 'teaching_journal_objectives')
+            ->withTimestamps();
     }
 
     /** @return BelongsTo<User, $this> */

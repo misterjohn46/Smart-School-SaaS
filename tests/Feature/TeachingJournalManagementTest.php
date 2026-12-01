@@ -6,8 +6,11 @@ namespace Tests\Feature;
 
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\CurriculumOutcome;
 use App\Models\Department;
 use App\Models\GradeLevel;
+use App\Models\LearningObjective;
+use App\Models\LessonAttendance;
 use App\Models\LessonSchedule;
 use App\Models\Subject;
 use App\Models\TeachingJournal;
@@ -260,5 +263,149 @@ class TeachingJournalManagementTest extends TestCase
             ->component('Academic/Journals/Index')
             ->where('todaySchedules.0.already_filled', true)
         );
+    }
+
+    public function test_teacher_can_manage_cp_tp_atp_and_link_to_teaching_journal(): void
+    {
+        // 1. Buat CP
+        $this->actingAs($this->teacher)->post(route('academic.curriculum-outcomes.store'), [
+            'subject_id' => $this->subject->id,
+            'phase' => 'E',
+            'code' => 'CP-E-01',
+            'element' => 'Pemrograman Web Dasar',
+            'description' => 'Peserta didik mampu merancang struktur halaman web semantik.',
+        ])->assertRedirect();
+
+        $outcome = CurriculumOutcome::firstOrFail();
+
+        // 2. Buat 2 TP di ATP
+        $this->actingAs($this->teacher)->post(route('academic.learning-objectives.store'), [
+            'curriculum_outcome_id' => $outcome->id,
+            'academic_year_id' => $this->academicYear->id,
+            'subject_id' => $this->subject->id,
+            'grade_level_id' => $this->classroom->grade_level_id,
+            'semester' => 'ganjil',
+            'code' => 'TP.10.1',
+            'description' => 'Memahami tag semantik HTML5',
+            'kktp_criteria' => 'Membuat minimal 5 tag semantik dengan tepat',
+            'jp_allocation' => 4,
+        ])->assertRedirect();
+
+        $this->actingAs($this->teacher)->post(route('academic.learning-objectives.store'), [
+            'curriculum_outcome_id' => $outcome->id,
+            'academic_year_id' => $this->academicYear->id,
+            'subject_id' => $this->subject->id,
+            'grade_level_id' => $this->classroom->grade_level_id,
+            'semester' => 'ganjil',
+            'code' => 'TP.10.2',
+            'description' => 'Menerapkan layouting CSS Flexbox',
+            'jp_allocation' => 4,
+        ])->assertRedirect();
+
+        $objectives = LearningObjective::orderBy('sequence_order')->get();
+        $this->assertCount(2, $objectives);
+        $this->assertSame(1, $objectives[0]->sequence_order);
+        $this->assertSame(2, $objectives[1]->sequence_order);
+
+        // 3. Reorder ATP
+        $this->actingAs($this->teacher)->post(route('academic.learning-objectives.reorder'), [
+            'ordered_ids' => [$objectives[1]->id, $objectives[0]->id],
+        ])->assertRedirect();
+
+        $this->assertSame(1, $objectives[1]->fresh()->sequence_order);
+        $this->assertSame(2, $objectives[0]->fresh()->sequence_order);
+
+        // 4. Tulis Jurnal Mengajar dengan menautkan TP, asesmen & refleksi
+        $this->actingAs($this->teacher)->post(route('academic.journals.store'), [
+            'academic_year_id' => $this->academicYear->id,
+            'classroom_id' => $this->classroom->id,
+            'subject_id' => $this->subject->id,
+            'date' => now()->toDateString(),
+            'meeting_number' => 1,
+            'jp_count' => 2,
+            'topic_title' => 'Pengenalan HTML5 Semantik',
+            'teaching_method' => 'Praktikum / Eksperimen',
+            'learning_activity' => 'Praktik menulis struktur header, main, article, dan footer.',
+            'assessment_type' => 'formatif',
+            'kktp_status' => 'tuntas',
+            'teacher_reflection' => 'Sebagian besar siswa cepat memahami konsep semantik.',
+            'status' => 'terlaksana',
+            'learning_objective_ids' => [$objectives[0]->id],
+        ])->assertRedirect();
+
+        $journal = TeachingJournal::firstOrFail();
+        $this->assertSame(1, $journal->meeting_number);
+        $this->assertSame(2, $journal->jp_count);
+        $this->assertSame('formatif', $journal->assessment_type);
+        $this->assertSame('tuntas', $journal->kktp_status);
+        $this->assertCount(1, $journal->learningObjectives);
+
+        // 5. Pastikan progress TP/ATP muncul di halaman index
+        $this->actingAs($this->teacher)
+            ->get(route('academic.journals.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Academic/Journals/Index')
+                ->has('curriculumOutcomes', 1)
+                ->has('learningObjectives', 2)
+                ->where('stats.total_cp', 1)
+                ->where('stats.total_tp', 2)
+                ->where('stats.completed_tp', 1)
+            );
+    }
+
+    public function test_today_schedules_pulls_real_lesson_attendance_snapshot(): void
+    {
+        $dayMap = [
+            1 => 'senin',
+            2 => 'selasa',
+            3 => 'rabu',
+            4 => 'kamis',
+            5 => 'jumat',
+            6 => 'sabtu',
+        ];
+        $todayDay = $dayMap[now()->dayOfWeek] ?? 'senin';
+
+        $schedule = LessonSchedule::create([
+            'academic_year_id' => $this->academicYear->id,
+            'classroom_id' => $this->classroom->id,
+            'subject_id' => $this->subject->id,
+            'teacher_user_id' => $this->teacher->id,
+            'day_of_week' => $todayDay,
+            'start_time' => '07:15:00',
+            'end_time' => '08:45:00',
+            'order' => 1,
+            'is_active' => true,
+        ]);
+
+        $student1 = User::factory()->create();
+        $student2 = User::factory()->create();
+
+        LessonAttendance::create([
+            'classroom_id' => $this->classroom->id,
+            'lesson_schedule_id' => $schedule->id,
+            'student_user_id' => $student1->id,
+            'date' => now()->toDateString(),
+            'status' => 'hadir',
+        ]);
+
+        LessonAttendance::create([
+            'classroom_id' => $this->classroom->id,
+            'lesson_schedule_id' => $schedule->id,
+            'student_user_id' => $student2->id,
+            'date' => now()->toDateString(),
+            'status' => 'sakit',
+        ]);
+
+        $this->actingAs($this->teacher)
+            ->get(route('academic.journals.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Academic/Journals/Index')
+                ->where('todaySchedules.0.subject_name', 'Dasar Pemrograman Web')
+                ->where('todaySchedules.0.attendance_summary.present', 1)
+                ->where('todaySchedules.0.attendance_summary.sick', 1)
+                ->where('todaySchedules.0.attendance_summary.absent', 0)
+            );
     }
 }
