@@ -686,7 +686,7 @@ const isTrialActive = (dateStr) => {
                         </div>
                         <div>
                             <span class="text-[10px] uppercase font-bold text-slate-400 block">Subdomain</span>
-                            <span class="font-mono text-indigo-600 dark:text-indigo-400">{{ activeCredentials.subdomain }}</span>
+                            <span class="font-mono text-indigo-600 dark:text-indigo-400 break-all">{{ activeCredentials.subdomain }}</span>
                         </div>
                     </div>
                     <div>

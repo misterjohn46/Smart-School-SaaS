@@ -122,7 +122,7 @@ class SchoolWebsiteAndNewsTest extends TestCase
         tenancy()->end();
 
         // Akses domain sekolah A
-        $this->get('http://alpha.sch.id/')
+        $response = $this->get('http://alpha.sch.id/')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Public/SchoolLanding')
@@ -131,6 +131,9 @@ class SchoolWebsiteAndNewsTest extends TestCase
                 ->has('announcements', 1)
                 ->where('announcements.0.title', 'Juara 1 LKS Nasional')
             );
+
+        // Pastikan URL asset Vite tidak diarahkan ke /tenancy/assets/build/
+        $this->assertStringNotContainsString('/tenancy/assets/build/', (string) $response->getContent());
 
         // Berita publik sekolah A dapat dibaca, pengumuman internal tidak dapat diakses publik (404)
         $this->get('http://alpha.sch.id/berita/juara-1-lks-nasional')->assertOk();
