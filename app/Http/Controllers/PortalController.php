@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\StudentBill;
 use App\Models\StudentProfile;
+use App\Models\StudentViolation;
 use App\Models\StudentWallet;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -85,6 +87,9 @@ class PortalController extends Controller
             'mode' => 'Semi-Offline ANBK & Exambro APK',
         ];
 
+        $activeYear = AcademicYear::where('is_active', true)->first();
+        $bkNotes = $this->resolveStudentBkNotes($profile, $activeYear);
+
         return Inertia::render('Portal/StudentDashboard', [
             'student' => [
                 'id' => $profile?->id,
@@ -99,6 +104,7 @@ class PortalController extends Controller
             'schedule' => $todaySchedule,
             'wallet' => $wallet,
             'cbtExam' => $cbtExam,
+            'bkNotes' => $bkNotes,
             'finances' => [
                 'unpaid_count' => $unpaidBillsCount,
                 'total_arrears' => (float) $totalArrears,
@@ -119,12 +125,13 @@ class PortalController extends Controller
     public function parent(Request $request): Response
     {
         $user = $request->user();
+        $activeYear = AcademicYear::where('is_active', true)->first();
 
         // Ambil data putra/putri yang terhubung dengan orang tua ini
         $children = StudentProfile::with(['classroom.homeroomTeacher', 'classroom.department', 'user', 'wallet', 'bills.feeCategory'])
             ->where('parent_user_id', $user->id)
             ->get()
-            ->map(function ($child) {
+            ->map(function (StudentProfile $child) use ($activeYear) {
                 $todayAttendance = Attendance::where('user_id', $child->user_id)
                     ->whereDate('date', now()->toDateString())
                     ->first();
@@ -150,14 +157,7 @@ class PortalController extends Controller
                         'savings_balance' => (float) ($child->wallet?->balance ?? 125000),
                         'daily_limit' => (float) ($child->wallet?->daily_limit ?? 50000),
                     ],
-                    'bk_notes' => [
-                        [
-                            'date' => '10 Sep 2026',
-                            'category' => 'Prestasi',
-                            'note' => 'Juara 2 Lomba Web Design Tingkat Kota Jakarta',
-                            'points' => '+25 Poin Karakter',
-                        ],
-                    ],
+                    'bk_notes' => $this->resolveStudentBkNotes($child, $activeYear),
                 ];
             });
 
@@ -169,5 +169,42 @@ class PortalController extends Controller
             ],
             'children' => $children,
         ]);
+    }
+
+    /**
+     * Ambil catatan pelanggaran & prestasi BK siswa untuk portal siswa / orang tua.
+     *
+     * @return list<array{id: int, date: string, type: string, category: string, note: string, points: string, sanction: string|null, status: string}>
+     */
+    private function resolveStudentBkNotes(?StudentProfile $student, ?AcademicYear $activeYear): array
+    {
+        if (! $student) {
+            return [];
+        }
+
+        $query = StudentViolation::with('category')
+            ->where('student_id', $student->id)
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(15);
+
+        if ($activeYear) {
+            $query->where('academic_year_id', $activeYear->id);
+        }
+
+        return $query->get()->map(function (StudentViolation $v) {
+            $isPrestasi = $v->category?->type === 'prestasi';
+
+            return [
+                'id' => $v->id,
+                'date' => $v->date->format('d M Y'),
+                'type' => $isPrestasi ? 'prestasi' : 'pelanggaran',
+                'category' => $v->category?->name ?? 'Catatan BK',
+                'note' => $v->notes ?: ($v->sanction ?: 'Tercatat di sistem Bimbingan Konseling'),
+                'points' => ($isPrestasi ? '+' : '-').$v->points.' Poin '.($isPrestasi ? 'Prestasi' : 'Pelanggaran'),
+                'sanction' => $v->sanction,
+                'status' => $v->status,
+            ];
+        })->values()->all();
     }
 }

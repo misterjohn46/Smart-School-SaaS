@@ -343,6 +343,7 @@ Route::middleware(['auth', $roleCounseling])->group(function () {
     Route::delete('/counseling/violations/{id}', [StudentViolationController::class, 'destroy'])->name('counseling.violations.destroy');
     Route::post('/counseling/violations/{id}/resolve', [StudentViolationController::class, 'resolve'])->name('counseling.violations.resolve');
     Route::post('/counseling/violations/{id}/notify-parent', [StudentViolationController::class, 'notifyParent'])->name('counseling.violations.notify-parent');
+    Route::get('/counseling/violations/{studentId}/letter-pdf', [StudentViolationController::class, 'printParentSummonsPdf'])->name('counseling.violations.letter-pdf');
     Route::post('/counseling/categories', [StudentViolationController::class, 'storeCategory'])->name('counseling.categories.store');
     Route::put('/counseling/categories/{id}', [StudentViolationController::class, 'updateCategory'])->name('counseling.categories.update');
     Route::delete('/counseling/categories/{id}', [StudentViolationController::class, 'destroyCategory'])->name('counseling.categories.destroy');

@@ -47,6 +47,7 @@ const adminDefaultMenus = [
     { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
     { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
+    { label: 'Tata Tertib & BK', route: 'counseling.violations.index', icon: 'clipboard-check' },
     { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
     { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
     { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },

@@ -8,6 +8,10 @@ const props = defineProps({
     schedule: Array,
     wallet: Object,
     cbtExam: Object,
+    bkNotes: {
+        type: Array,
+        default: () => [],
+    },
 });
 
 const activeNav = ref('home');
@@ -235,6 +239,48 @@ const activeNav = ref('home');
                             <div class="text-[11px] text-slate-400 mt-0.5">{{ item.teacher }} • {{ item.room }}</div>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- 5. Catatan Tata Tertib & Prestasi BK -->
+            <div class="rounded-2xl bg-slate-800/60 backdrop-blur-md p-4 border border-slate-700/60">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Catatan Tata Tertib &amp; Prestasi BK
+                    </h3>
+                    <span class="text-[11px] text-slate-400">{{ bkNotes.length }} Catatan</span>
+                </div>
+
+                <div v-if="bkNotes.length" class="space-y-2">
+                    <div
+                        v-for="note in bkNotes"
+                        :key="note.id"
+                        class="p-3 rounded-xl bg-slate-900/60 border"
+                        :class="note.type === 'prestasi' ? 'border-emerald-500/30' : 'border-rose-500/30'"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span
+                                class="text-xs font-bold"
+                                :class="note.type === 'prestasi' ? 'text-emerald-400' : 'text-rose-400'"
+                            >
+                                {{ note.category }}
+                            </span>
+                            <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ note.date }}</span>
+                        </div>
+                        <p class="text-xs text-slate-200 mt-1">{{ note.note }}</p>
+                        <div class="mt-2 flex items-center justify-between text-[11px]">
+                            <span :class="note.type === 'prestasi' ? 'text-emerald-300 font-semibold' : 'text-rose-300 font-semibold'">
+                                {{ note.points }}
+                            </span>
+                            <span v-if="note.sanction" class="text-slate-400 truncate max-w-[60%]">{{ note.sanction }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div v-else class="p-3 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs text-slate-400">
+                    Tidak ada catatan pelanggaran. Pertahankan kedisiplinan dan prestasimu!
                 </div>
             </div>
         </main>

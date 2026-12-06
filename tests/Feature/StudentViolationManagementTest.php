@@ -317,4 +317,103 @@ class StudentViolationManagementTest extends TestCase
             ->where('radarStudents.0.warning_level', 'sp3')
         );
     }
+
+    public function test_radar_scoring_separates_prestasi_from_pelanggaran_points(): void
+    {
+        $categoryPrestasi = ViolationCategory::create([
+            'code' => 'PRES-01',
+            'name' => 'Juara Lomba LKS Nasional',
+            'type' => 'prestasi',
+            'severity' => 'prestasi',
+            'points' => 50,
+            'action_recommendation' => 'Piagam penghargaan sekolah',
+            'is_active' => true,
+        ]);
+
+        StudentViolation::create([
+            'academic_year_id' => $this->academicYear->id,
+            'student_id' => $this->student->id,
+            'violation_category_id' => $categoryPrestasi->id,
+            'reporter_user_id' => $this->admin->id,
+            'date' => now()->toDateString(),
+            'notes' => 'Juara 1 LKS Bidang Web Technologies',
+            'points' => 50,
+            'status' => 'selesai',
+        ]);
+
+        StudentViolation::create([
+            'academic_year_id' => $this->academicYear->id,
+            'student_id' => $this->student->id,
+            'violation_category_id' => $this->categoryLate->id,
+            'reporter_user_id' => $this->teacher->id,
+            'date' => now()->toDateString(),
+            'notes' => 'Terlambat 10 menit',
+            'points' => 5,
+            'status' => 'tercatat',
+        ]);
+
+        $response = $this->actingAs($this->admin)->get(route('counseling.violations.index'));
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Counseling/Violations/Index')
+            ->where('radarStudents.0.total_points', 5)
+            ->where('radarStudents.0.total_violations', 1)
+            ->where('radarStudents.0.achievement_points', 50)
+            ->where('radarStudents.0.total_achievements', 1)
+            ->where('radarStudents.0.warning_level', 'aman')
+        );
+    }
+
+    public function test_parent_summons_pdf_requires_counseling_role_and_streams_pdf(): void
+    {
+        StudentViolation::create([
+            'academic_year_id' => $this->academicYear->id,
+            'student_id' => $this->student->id,
+            'violation_category_id' => $this->categorySmoke->id,
+            'reporter_user_id' => $this->admin->id,
+            'date' => now()->toDateString(),
+            'notes' => 'Pelanggaran tata tertib untuk tes cetak PDF',
+            'points' => 45,
+            'status' => 'panggilan_orang_tua',
+        ]);
+
+        $this->actingAs($this->teacher)
+            ->get(route('counseling.violations.letter-pdf', $this->student->id))
+            ->assertForbidden();
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('counseling.violations.letter-pdf', $this->student->id));
+
+        $response->assertOk();
+        $response->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_parent_portal_displays_real_student_bk_notes(): void
+    {
+        Role::firstOrCreate(['name' => 'orang_tua']);
+        $parentUser = User::factory()->create(['name' => 'Wali Murid Budi']);
+        $parentUser->assignRole('orang_tua');
+
+        $this->student->update(['parent_user_id' => $parentUser->id]);
+
+        StudentViolation::create([
+            'academic_year_id' => $this->academicYear->id,
+            'student_id' => $this->student->id,
+            'violation_category_id' => $this->categoryLate->id,
+            'reporter_user_id' => $this->teacher->id,
+            'date' => now()->toDateString(),
+            'notes' => 'Terlambat mengikuti apel pagi hari Senin',
+            'sanction' => 'Pembinaan wali kelas',
+            'points' => 5,
+            'status' => 'tercatat',
+        ]);
+
+        $response = $this->actingAs($parentUser)->get(route('portal.parent'));
+        $response->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Portal/ParentDashboard')
+            ->where('children.0.bk_notes.0.category', 'Terlambat Masuk Sekolah')
+            ->where('children.0.bk_notes.0.note', 'Terlambat mengikuti apel pagi hari Senin')
+            ->where('children.0.bk_notes.0.type', 'pelanggaran')
+        );
+    }
 }

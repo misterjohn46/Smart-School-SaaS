@@ -165,19 +165,36 @@ const activeChild = computed(() => {
                         Laporan Karakter & Konseling Siswa (BK)
                     </h3>
 
-                    <div class="space-y-2">
+                    <div v-if="activeChild.bk_notes?.length" class="space-y-2">
                         <div
                             v-for="(note, nIdx) in activeChild.bk_notes"
-                            :key="nIdx"
-                            class="p-3 rounded-xl bg-slate-950/60 border border-purple-500/20"
+                            :key="note.id || nIdx"
+                            class="p-3 rounded-xl bg-slate-950/60 border"
+                            :class="note.type === 'prestasi' ? 'border-emerald-500/30' : 'border-rose-500/30'"
                         >
-                            <div class="flex items-center justify-between">
-                                <span class="text-xs font-bold text-emerald-400">{{ note.category }}</span>
-                                <span class="text-[10px] font-mono text-slate-400">{{ note.date }}</span>
+                            <div class="flex items-center justify-between gap-2">
+                                <span
+                                    class="text-xs font-bold"
+                                    :class="note.type === 'prestasi' ? 'text-emerald-400' : 'text-rose-400'"
+                                >
+                                    {{ note.category }}
+                                </span>
+                                <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ note.date }}</span>
                             </div>
                             <p class="text-xs text-slate-200 mt-1">{{ note.note }}</p>
-                            <div class="mt-2 text-[11px] font-bold text-indigo-400">{{ note.points }}</div>
+                            <p v-if="note.sanction" class="text-[11px] text-amber-300 mt-1">
+                                Tindak lanjut: {{ note.sanction }}
+                            </p>
+                            <div
+                                class="mt-2 text-[11px] font-bold"
+                                :class="note.type === 'prestasi' ? 'text-emerald-300' : 'text-rose-300'"
+                            >
+                                {{ note.points }}
+                            </div>
                         </div>
+                    </div>
+                    <div v-else class="p-3 rounded-xl bg-slate-950/40 border border-slate-800 text-xs text-slate-400">
+                        Belum ada catatan pelanggaran atau prestasi pada tahun ajaran berjalan.
                     </div>
                 </div>
             </template>

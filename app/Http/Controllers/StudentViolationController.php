@@ -6,12 +6,16 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\SchoolWebsite;
 use App\Models\StudentProfile;
 use App\Models\StudentViolation;
+use App\Models\Tenant;
 use App\Models\ViolationCategory;
 use App\Rules\TenantUnique;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -108,33 +112,36 @@ class StudentViolationController extends Controller
             ];
         });
 
-        // 2. Tab 2: Radar Disiplin Siswa (Leaderboard Akumulasi Skor)
-        $radarQuery = StudentProfile::with('classroom.department')
-            ->whereHas('studentViolations', function ($q) use ($activeYear) {
+        // 2. Tab 2: Radar Disiplin Siswa (Leaderboard Akumulasi Skor Pelanggaran vs Prestasi)
+        $radarQuery = StudentProfile::with([
+            'classroom.department',
+            'studentViolations' => function ($q) use ($activeYear) {
+                $q->with('category:id,type');
                 if ($activeYear) {
                     $q->where('academic_year_id', $activeYear->id);
                 }
-            })
-            ->withCount(['studentViolations as total_violations' => function ($q) use ($activeYear) {
-                if ($activeYear) {
-                    $q->where('academic_year_id', $activeYear->id);
-                }
-            }])
-            ->withSum(['studentViolations as total_points' => function ($q) use ($activeYear) {
-                if ($activeYear) {
-                    $q->where('academic_year_id', $activeYear->id);
-                }
-            }], 'points');
+            },
+        ])->whereHas('studentViolations', function ($q) use ($activeYear) {
+            if ($activeYear) {
+                $q->where('academic_year_id', $activeYear->id);
+            }
+        });
 
         if ($classroomId) {
             $radarQuery->where('classroom_id', $classroomId);
         }
 
-        $radarStudents = $radarQuery->orderByDesc('total_points')
-            ->limit(50)
-            ->get()
-            ->map(function ($s) {
-                $points = (int) $s->total_points;
+        $radarStudents = $radarQuery->get()
+            ->map(function (StudentProfile $s) {
+                $pelanggaranItems = $s->studentViolations->filter(
+                    fn (StudentViolation $v) => ($v->category?->type ?? 'pelanggaran') === 'pelanggaran'
+                );
+                $prestasiItems = $s->studentViolations->filter(
+                    fn (StudentViolation $v) => $v->category?->type === 'prestasi'
+                );
+
+                $points = (int) $pelanggaranItems->sum('points');
+                $achievementPoints = (int) $prestasiItems->sum('points');
                 $level = 'aman';
                 $levelLabel = 'Aman (Teguran Lisan)';
                 $levelColor = 'emerald';
@@ -159,12 +166,17 @@ class StudentViolationController extends Controller
                     'nisn' => $s->nisn,
                     'classroom_name' => $s->classroom?->name ?? '-',
                     'total_points' => $points,
-                    'total_violations' => (int) $s->total_violations,
+                    'total_violations' => $pelanggaranItems->count(),
+                    'achievement_points' => $achievementPoints,
+                    'total_achievements' => $prestasiItems->count(),
                     'warning_level' => $level,
                     'warning_label' => $levelLabel,
                     'warning_color' => $levelColor,
                 ];
-            });
+            })
+            ->sortByDesc(fn (array $row) => [$row['total_points'], $row['achievement_points']])
+            ->take(50)
+            ->values();
 
         // 3. Tab 3: Katalog Master Tata Tertib & Bobot Poin
         $categories = ViolationCategory::withCount('studentViolations')
@@ -231,6 +243,7 @@ class StudentViolationController extends Controller
                 'date_to' => $dateTo,
             ],
             'stats' => $stats,
+            'schoolInfo' => $this->resolveSchoolInfo(),
         ]);
     }
 
@@ -400,5 +413,82 @@ class StudentViolationController extends Controller
         $category->delete();
 
         return back()->with('status', 'Aturan tata tertib berhasil dihapus!');
+    }
+
+    /**
+     * Cetak PDF Resmi Surat Panggilan Orang Tua / Surat Peringatan (SP) BK
+     */
+    public function printParentSummonsPdf(int|string $studentId): HttpResponse
+    {
+        $student = StudentProfile::with(['classroom.department', 'classroom.homeroomTeacher'])->findOrFail($studentId);
+        $activeYear = AcademicYear::where('is_active', true)->first();
+
+        $violationsQuery = StudentViolation::with(['category', 'reporter'])
+            ->where('student_id', $student->id)
+            ->whereHas('category', fn ($q) => $q->where('type', 'pelanggaran'))
+            ->orderByDesc('date')
+            ->orderByDesc('id');
+
+        if ($activeYear) {
+            $violationsQuery->where('academic_year_id', $activeYear->id);
+        }
+
+        $violations = $violationsQuery->get();
+        $totalPoints = (int) $violations->sum('points');
+
+        $warningLabel = 'Pembinaan & Teguran Lisan';
+        if ($totalPoints >= 75) {
+            $warningLabel = 'Surat Peringatan 3 (SP 3) - Skorsing & Sidang Kasus';
+        } elseif ($totalPoints >= 41) {
+            $warningLabel = 'Surat Peringatan 2 (SP 2) - Panggilan Orang Tua / Wali';
+        } elseif ($totalPoints >= 21) {
+            $warningLabel = 'Surat Peringatan 1 (SP 1) - Peringatan Tertulis';
+        }
+
+        $schoolInfo = $this->resolveSchoolInfo();
+        $letterNumber = sprintf(
+            '421.3/%03d-BK/%s/%s',
+            $student->id,
+            now()->format('m'),
+            now()->format('Y')
+        );
+
+        $pdf = Pdf::loadView('pdf.parent-summons', [
+            'schoolInfo' => $schoolInfo,
+            'student' => $student,
+            'activeYear' => $activeYear,
+            'violations' => $violations,
+            'totalPoints' => $totalPoints,
+            'warningLabel' => $warningLabel,
+            'letterNumber' => $letterNumber,
+            'printedAt' => now(),
+        ])->setPaper('a4', 'portrait');
+
+        $safeSlug = preg_replace('/[^a-zA-Z0-9_-]+/', '-', (string) $student->full_name) ?: 'siswa';
+        $fileName = 'Surat_Panggilan_BK_'.trim((string) $safeSlug, '-').'.pdf';
+
+        return $pdf->stream($fileName);
+    }
+
+    /**
+     * Ambil identitas resmi sekolah untuk kop surat & laporan BK.
+     *
+     * @return array{name: string, npsn: string, address: string, phone: string, email: string, principal_name: string}
+     */
+    private function resolveSchoolInfo(): array
+    {
+        $website = SchoolWebsite::first();
+        $tenant = tenant();
+        $tenantName = $tenant instanceof Tenant ? (string) ($tenant->name ?? '') : '';
+        $tenantNpsn = $tenant instanceof Tenant ? (string) ($tenant->npsn ?? '') : '';
+
+        return [
+            'name' => $website?->school_name ?: ($tenantName !== '' ? $tenantName : 'Sekolah'),
+            'npsn' => $website?->npsn ?: ($tenantNpsn !== '' ? $tenantNpsn : '-'),
+            'address' => $website?->address ?: 'Alamat sekolah belum dikonfigurasi di Profil Sekolah',
+            'phone' => $website?->phone ?: ($website?->whatsapp ?: '-'),
+            'email' => $website?->email ?: '-',
+            'principal_name' => $website?->principal_name ?: 'Kepala Sekolah',
+        ];
     }
 }
