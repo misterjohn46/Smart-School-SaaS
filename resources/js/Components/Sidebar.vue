@@ -58,6 +58,7 @@ const adminDefaultMenus = [
     { label: 'PPDB Murid Baru', route: 'academic.ppdb.index', icon: 'users' },
     { label: 'Website & Berita Sekolah', route: 'academic.website.index', icon: 'globe' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
+    { label: 'Buku Tamu Digital', route: 'front-office.guestbook.index', icon: 'id-card' },
     { isHeader: true, label: 'Master Data Akademik' },
     { label: 'Data Siswa & Rombel', route: 'academic.students.index', icon: 'users' },
     { label: 'Data Guru & PTK', route: 'academic.teachers.index', icon: 'academic-cap' },

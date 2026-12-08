@@ -36,6 +36,7 @@ const adminMenus = [
     { label: 'PPDB Murid Baru', route: 'academic.ppdb.index', icon: 'users' },
     { label: 'Website & Berita Sekolah', route: 'academic.website.index', icon: 'globe' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
+    { label: 'Buku Tamu Digital', route: 'front-office.guestbook.index', icon: 'id-card' },
     { isHeader: true, label: 'Master Data Akademik' },
     { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },
     { label: 'Program Keahlian (Jurusan)', route: 'academic.departments.index', icon: 'academic-cap' },

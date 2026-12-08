@@ -15,6 +15,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\GradeController;
+use App\Http\Controllers\GuestbookController;
 use App\Http\Controllers\KtsController;
 use App\Http\Controllers\LearningController;
 use App\Http\Controllers\MeetingController;
@@ -51,6 +52,7 @@ $roleFinance = 'role:admin|kepala_sekolah|bendahara';
 $roleCashier = 'role:admin|bendahara';
 $roleCounseling = 'role:admin|kepala_sekolah|guru_bk';
 $roleCounselingInput = 'role:admin|kepala_sekolah|guru_bk|guru';
+$roleFrontOffice = 'role:admin|kepala_sekolah|operator|staff|guru_bk';
 $roleCanteenVendor = 'role:admin|kepala_sekolah|kantin|vendor_kantin|kasir_kantin';
 
 $centralDomains = (array) config('tenancy.central_domains', ['localhost', '127.0.0.1']);
@@ -94,6 +96,17 @@ Route::get('/ppdb/daftar', [PpdbController::class, 'publicRegister'])->name('ppd
 Route::post('/ppdb/daftar', [PpdbController::class, 'publicStore'])->name('ppdb.public.store');
 Route::get('/ppdb/bukti/{registrationNumber}', [PpdbController::class, 'publicProof'])->name('ppdb.public.proof');
 Route::get('/ppdb/cek-status', [PpdbController::class, 'publicCheck'])->name('ppdb.public.check');
+
+/*
+| Buku Tamu Digital Kios Lobi (Self Check-In & Check-Out Tamu Sekolah)
+*/
+Route::get('/buku-tamu', [GuestbookController::class, 'kiosk'])->name('guestbook.kiosk');
+Route::post('/buku-tamu', [GuestbookController::class, 'kioskStore'])
+    ->middleware('throttle:20,1')
+    ->name('guestbook.kiosk.store');
+Route::post('/buku-tamu/checkout', [GuestbookController::class, 'kioskCheckout'])
+    ->middleware('throttle:20,1')
+    ->name('guestbook.kiosk.checkout');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
@@ -304,6 +317,18 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::get('/academic/meetings/{id}/bap-pdf', [MeetingController::class, 'generateBapPdf'])->name('academic.meetings.bap-pdf');
     Route::get('/academic/meetings/{id}/wa-text', [MeetingController::class, 'whatsappShareText'])->name('academic.meetings.wa-text');
     Route::delete('/academic/meetings/{id}', [MeetingController::class, 'destroy'])->name('academic.meetings.destroy');
+});
+
+/*
+| Buku Tamu Digital & Front Office Resepsionis Sekolah.
+*/
+Route::middleware(['auth', $roleFrontOffice])->group(function () {
+    Route::get('/front-office/guestbook', [GuestbookController::class, 'index'])->name('front-office.guestbook.index');
+    Route::post('/front-office/guestbook', [GuestbookController::class, 'store'])->name('front-office.guestbook.store');
+    Route::get('/front-office/guestbook/export-pdf', [GuestbookController::class, 'exportPdf'])->name('front-office.guestbook.export-pdf');
+    Route::post('/front-office/guestbook/{id}/checkout', [GuestbookController::class, 'checkout'])->name('front-office.guestbook.checkout');
+    Route::get('/front-office/guestbook/{id}/photo', [GuestbookController::class, 'photo'])->name('front-office.guestbook.photo');
+    Route::delete('/front-office/guestbook/{id}', [GuestbookController::class, 'destroy'])->name('front-office.guestbook.destroy');
 });
 
 /*
