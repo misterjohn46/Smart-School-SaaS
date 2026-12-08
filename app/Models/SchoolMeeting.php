@@ -10,13 +10,43 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property string|null $tenant_id
+ * @property string $title
+ * @property string $meeting_type
+ * @property string|null $meeting_number
+ * @property Carbon $meeting_date
+ * @property string $start_time
+ * @property string|null $end_time
+ * @property string $location
+ * @property string|null $meeting_link
+ * @property int|null $leader_user_id
+ * @property string|null $leader_name
+ * @property int|null $secretary_user_id
+ * @property string|null $secretary_name
+ * @property string|null $agenda
+ * @property string|null $target_audience
+ * @property string $status
+ * @property string|null $notes
+ * @property string|null $decisions
+ * @property array<int, array{task?: string, pic?: string, due_date?: string|null, is_done?: bool}>|null $action_items
+ * @property array<int, array{title?: string, path?: string, name?: string, size?: string, uploaded_at?: string}>|null $attachments
+ * @property array<int, string>|null $photos
+ * @property string|null $leader_signature
+ * @property Carbon|null $bap_generated_at
+ * @property-read string $type_label
+ */
 class SchoolMeeting extends Model
 {
     use BelongsToSchool;
     use HasFactory, HasObfuscatedId;
 
     protected $guarded = [];
+
+    protected $appends = ['type_label'];
 
     protected function casts(): array
     {
@@ -31,6 +61,8 @@ class SchoolMeeting extends Model
 
     /**
      * Relasi ke Pimpinan Rapat (Kepala Sekolah / Guru Senior)
+     *
+     * @return BelongsTo<User, $this>
      */
     public function leaderUser(): BelongsTo
     {
@@ -39,6 +71,8 @@ class SchoolMeeting extends Model
 
     /**
      * Relasi ke Notulis / Sekretaris Rapat
+     *
+     * @return BelongsTo<User, $this>
      */
     public function secretaryUser(): BelongsTo
     {
@@ -47,6 +81,8 @@ class SchoolMeeting extends Model
 
     /**
      * Relasi ke Seluruh Daftar Hadir Presensi Peserta Rapat
+     *
+     * @return HasMany<MeetingAttendance, $this>
      */
     public function attendances(): HasMany
     {

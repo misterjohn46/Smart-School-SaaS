@@ -6,6 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Models\MeetingAttendance;
 use App\Models\SchoolMeeting;
+use App\Models\SchoolWebsite;
+use App\Models\StudentProfile;
 use App\Models\Tenant;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -16,9 +18,12 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MeetingController extends Controller
 {
@@ -95,29 +100,33 @@ class MeetingController extends Controller
             'end_time' => ['nullable', 'string', 'max:10'],
             'location' => ['required', 'string', 'max:150'],
             'meeting_link' => ['nullable', 'url', 'max:255'],
-            'leader_user_id' => ['nullable', 'exists:users,id'],
-            'secretary_user_id' => ['nullable', 'exists:users,id'],
+            'leader_user_id' => ['nullable', 'integer'],
+            'secretary_user_id' => ['nullable', 'integer'],
             'agenda' => ['nullable', 'string', 'max:2000'],
             'target_audience' => ['nullable', 'string', 'max:150'],
             'auto_invite_teachers' => ['nullable', 'boolean'],
+            'auto_invite_parents' => ['nullable', 'boolean'],
         ]);
 
         $year = date('Y');
         $monthRoman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][date('n') - 1];
-        $meetingCount = SchoolMeeting::count() + 1;
-        $meetingNumber = sprintf('BAP-RAPAT/%s/%s/%03d', $year, $monthRoman, $meetingCount);
+        $nextNumber = ((int) SchoolMeeting::max('id')) + 1;
+        $meetingNumber = sprintf('BAP-RAPAT/%s/%s/%03d', $year, $monthRoman, $nextNumber);
 
-        $leaderName = null;
-        if (! empty($validated['leader_user_id'])) {
-            $leaderName = User::find($validated['leader_user_id'])?->name;
-        }
+        $leaderUser = ! empty($validated['leader_user_id'])
+            ? User::where('id', $validated['leader_user_id'])->first()
+            : null;
+        $secretaryUser = ! empty($validated['secretary_user_id'])
+            ? User::where('id', $validated['secretary_user_id'])->first()
+            : null;
 
-        $secretaryName = null;
-        if (! empty($validated['secretary_user_id'])) {
-            $secretaryName = User::find($validated['secretary_user_id'])?->name;
-        }
+        $defaultAudience = match ($validated['meeting_type']) {
+            'wali_murid' => 'Orang Tua / Wali Murid',
+            'komite' => 'Pengurus & Anggota Komite Sekolah',
+            default => 'Seluruh Dewan Guru & Staf',
+        };
 
-        $meeting = DB::transaction(function () use ($validated, $meetingNumber, $leaderName, $secretaryName) {
+        $meeting = DB::transaction(function () use ($validated, $meetingNumber, $leaderUser, $secretaryUser, $defaultAudience) {
             $m = SchoolMeeting::create([
                 'title' => $validated['title'],
                 'meeting_type' => $validated['meeting_type'],
@@ -127,12 +136,12 @@ class MeetingController extends Controller
                 'end_time' => $validated['end_time'] ?? null,
                 'location' => $validated['location'],
                 'meeting_link' => $validated['meeting_link'] ?? null,
-                'leader_user_id' => $validated['leader_user_id'] ?? null,
-                'leader_name' => $leaderName,
-                'secretary_user_id' => $validated['secretary_user_id'] ?? null,
-                'secretary_name' => $secretaryName,
+                'leader_user_id' => $leaderUser?->id,
+                'leader_name' => $leaderUser?->name,
+                'secretary_user_id' => $secretaryUser?->id,
+                'secretary_name' => $secretaryUser?->name,
                 'agenda' => $validated['agenda'] ?? null,
-                'target_audience' => $validated['target_audience'] ?? 'Seluruh Dewan Guru & Staf',
+                'target_audience' => ! empty($validated['target_audience']) ? $validated['target_audience'] : $defaultAudience,
                 'status' => 'scheduled',
                 'action_items' => [],
                 'attachments' => [],
@@ -153,6 +162,37 @@ class MeetingController extends Controller
                         'participant_role' => $teacher->roles->first()?->name === 'guru' ? 'Guru Pengajar' : 'Tenaga Pendidik',
                         'status' => 'hadir',
                     ]);
+                }
+            }
+
+            // Jika diatur mengundang orang tua / wali murid secara otomatis
+            if (! empty($validated['auto_invite_parents'])) {
+                $studentsWithParents = StudentProfile::with(['classroom', 'parentUser'])
+                    ->whereNotNull('parent_user_id')
+                    ->get();
+
+                $invitedUserIds = [];
+                foreach ($studentsWithParents as $sp) {
+                    $parent = $sp->parentUser;
+                    if (! $parent || ! $parent->is_active || isset($invitedUserIds[$parent->id])) {
+                        continue;
+                    }
+                    $invitedUserIds[$parent->id] = true;
+
+                    $exists = MeetingAttendance::where('school_meeting_id', $m->id)
+                        ->where('user_id', $parent->id)
+                        ->exists();
+
+                    if (! $exists) {
+                        $classLabel = $sp->classroom?->name ?? 'Siswa';
+                        MeetingAttendance::create([
+                            'school_meeting_id' => $m->id,
+                            'user_id' => $parent->id,
+                            'participant_name' => $parent->name,
+                            'participant_role' => "Wali Murid ({$sp->full_name} - {$classLabel})",
+                            'status' => 'hadir',
+                        ]);
+                    }
                 }
             }
 
@@ -217,18 +257,22 @@ class MeetingController extends Controller
             'end_time' => ['nullable', 'string', 'max:10'],
             'location' => ['required', 'string', 'max:150'],
             'meeting_link' => ['nullable', 'url', 'max:255'],
-            'leader_user_id' => ['nullable', 'exists:users,id'],
-            'secretary_user_id' => ['nullable', 'exists:users,id'],
+            'leader_user_id' => ['nullable', 'integer'],
+            'secretary_user_id' => ['nullable', 'integer'],
             'agenda' => ['nullable', 'string', 'max:2000'],
             'target_audience' => ['nullable', 'string', 'max:150'],
         ]);
 
         if (! empty($validated['leader_user_id'])) {
-            $validated['leader_name'] = User::find($validated['leader_user_id'])?->name;
+            $leaderUser = User::where('id', $validated['leader_user_id'])->first();
+            $validated['leader_user_id'] = $leaderUser?->id;
+            $validated['leader_name'] = $leaderUser?->name;
         }
 
         if (! empty($validated['secretary_user_id'])) {
-            $validated['secretary_name'] = User::find($validated['secretary_user_id'])?->name;
+            $secretaryUser = User::where('id', $validated['secretary_user_id'])->first();
+            $validated['secretary_user_id'] = $secretaryUser?->id;
+            $validated['secretary_name'] = $secretaryUser?->name;
         }
 
         $meeting->update($validated);
@@ -395,6 +439,151 @@ class MeetingController extends Controller
     }
 
     /**
+     * Presensi Meja Registrasi / Tanda Tangan Digital Peserta Tamu & Wali Murid di Lokasi
+     */
+    public function signGuestParticipant(Request $request, string|int $id): RedirectResponse
+    {
+        $meeting = $this->resolveMeeting($id);
+
+        $validated = $request->validate([
+            'attendance_id' => ['nullable', 'integer'],
+            'participant_name' => ['required_without:attendance_id', 'nullable', 'string', 'max:150'],
+            'participant_role' => ['nullable', 'string', 'max:100'],
+            'status' => ['required', 'in:hadir,izin,sakit'],
+            'notes' => ['nullable', 'string', 'max:255'],
+            'signature' => ['nullable', 'string', 'max:500000'],
+        ]);
+
+        if (! empty($validated['signature']) && ! str_starts_with($validated['signature'], 'data:image/')) {
+            throw ValidationException::withMessages([
+                'signature' => 'Format tanda tangan digital tidak valid.',
+            ]);
+        }
+
+        if ($validated['status'] === 'hadir' && empty($validated['signature'])) {
+            return back()->withErrors([
+                'signature' => 'Tanda tangan digital peserta wajib dibubuhkan untuk status Hadir.',
+            ]);
+        }
+
+        if (! empty($validated['attendance_id'])) {
+            $attendance = MeetingAttendance::where('school_meeting_id', $meeting->id)
+                ->where('id', $validated['attendance_id'])
+                ->firstOrFail();
+
+            $attendance->update([
+                'status' => $validated['status'],
+                'notes' => $validated['notes'] ?? $attendance->notes,
+                'signature' => $validated['signature'] ?? $attendance->signature,
+                'signed_at' => Carbon::now(),
+            ]);
+
+            $name = $attendance->participant_name;
+        } else {
+            $name = trim((string) $validated['participant_name']);
+            MeetingAttendance::create([
+                'tenant_id' => $meeting->tenant_id,
+                'school_meeting_id' => $meeting->id,
+                'participant_name' => $name,
+                'participant_role' => ! empty($validated['participant_role']) ? trim($validated['participant_role']) : 'Tamu / Wali Murid',
+                'status' => $validated['status'],
+                'notes' => $validated['notes'] ?? null,
+                'signature' => $validated['signature'] ?? null,
+                'signed_at' => Carbon::now(),
+            ]);
+        }
+
+        return back()->with('success', "Daftar hadir & tanda tangan untuk '{$name}' berhasil dicatat.");
+    }
+
+    /**
+     * Sajikan Foto Dokumentasi atau Berkas Materi Rapat secara Aman Per Tenant
+     */
+    public function media(string|int $id, string $type, int $index): StreamedResponse
+    {
+        $meeting = $this->resolveMeeting($id);
+        $path = null;
+
+        if ($type === 'photo') {
+            $photos = $meeting->photos ?? [];
+            $path = $photos[$index] ?? null;
+        } elseif ($type === 'attachment') {
+            $attachments = $meeting->attachments ?? [];
+            $item = $attachments[$index] ?? null;
+            $path = $item['path'] ?? null;
+        }
+
+        if (! $path || str_contains($path, '..') || ! Storage::disk('public')->exists($path)) {
+            abort(404);
+        }
+
+        return Storage::disk('public')->response($path);
+    }
+
+    /**
+     * Unduh / Cetak Surat Undangan Rapat Resmi Format PDF
+     */
+    public function generateInvitationPdf(string|int $id): HttpResponse
+    {
+        $meeting = $this->resolveMeeting($id)->load(['leaderUser', 'secretaryUser']);
+
+        return $this->renderInvitationPdf($meeting);
+    }
+
+    /**
+     * Unduh Surat Undangan Rapat untuk Wali Murid dari Portal Orang Tua
+     */
+    public function parentInvitationPdf(string|int $id): HttpResponse
+    {
+        $meeting = $this->resolveMeeting($id)->load(['leaderUser', 'secretaryUser']);
+
+        if (! in_array($meeting->meeting_type, ['wali_murid', 'komite', 'pleno'], true)) {
+            abort(403);
+        }
+
+        return $this->renderInvitationPdf($meeting);
+    }
+
+    /**
+     * Konfirmasi Kehadiran (RSVP) Orang Tua / Wali Murid pada Agenda Rapat
+     */
+    public function parentRsvp(Request $request, string|int $id): RedirectResponse
+    {
+        $meeting = $this->resolveMeeting($id);
+
+        if (! in_array($meeting->meeting_type, ['wali_murid', 'komite', 'pleno'], true)) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:hadir,izin'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $user = $request->user();
+        $studentNames = StudentProfile::where('parent_user_id', $user->id)
+            ->pluck('full_name')
+            ->implode(', ');
+
+        MeetingAttendance::updateOrCreate(
+            [
+                'school_meeting_id' => $meeting->id,
+                'user_id' => $user->id,
+            ],
+            [
+                'tenant_id' => $meeting->tenant_id,
+                'participant_name' => $user->name,
+                'participant_role' => $studentNames !== '' ? "Wali Murid ({$studentNames})" : 'Orang Tua / Wali Murid',
+                'status' => $validated['status'],
+                'notes' => $validated['notes'] ?? null,
+                'signed_at' => Carbon::now(),
+            ]
+        );
+
+        return back()->with('status', 'Konfirmasi kehadiran rapat Anda berhasil dicatat.');
+    }
+
+    /**
      * Unduh / Cetak Berita Acara Rapat (BAP) Resmi Format PDF
      */
     public function generateBapPdf(string|int $id): HttpResponse
@@ -405,17 +594,14 @@ class MeetingController extends Controller
             'attendances.user',
         ]);
 
-        $tenant = (function_exists('tenant') && tenant())
-            ? tenant()
-            : (auth()->user()?->tenant_id ? Tenant::find(auth()->user()->tenant_id) : Tenant::first());
-        $schoolName = $tenant?->school_name ?? config('app.name', 'Sistem Informasi Sekolah');
-
+        $schoolInfo = $this->resolveSchoolInfo();
         $attendances = $meeting->attendances->sortBy('participant_name');
 
         $pdf = Pdf::loadView('pdf.meeting-bap', [
             'meeting' => $meeting,
             'attendances' => $attendances,
-            'schoolName' => $schoolName,
+            'schoolInfo' => $schoolInfo,
+            'schoolName' => $schoolInfo['name'],
             'stats' => [
                 'total' => $attendances->count(),
                 'hadir' => $attendances->where('status', 'hadir')->count(),
@@ -433,36 +619,99 @@ class MeetingController extends Controller
     }
 
     /**
-     * Dapatkan Teks Broadcast Undangan WhatsApp
+     * Dapatkan Teks Broadcast Undangan WhatsApp (Guru maupun Wali Murid)
      */
     public function whatsappShareText(string|int $id): JsonResponse
     {
         $meeting = $this->resolveMeeting($id);
+        $schoolInfo = $this->resolveSchoolInfo();
+        $schoolName = $schoolInfo['name'];
 
-        $tenant = (function_exists('tenant') && tenant())
-            ? tenant()
-            : (auth()->user()?->tenant_id ? Tenant::find(auth()->user()->tenant_id) : Tenant::first());
-        $schoolName = $tenant?->school_name ?? 'Sekolah';
+        $recipientLine = match ($meeting->meeting_type) {
+            'wali_murid' => 'Kepada Yth. Bapak/Ibu Orang Tua / Wali Murid,',
+            'komite' => 'Kepada Yth. Bapak/Ibu Pengurus & Anggota Komite Sekolah,',
+            default => 'Kepada Yth. Bapak/Ibu Dewan Guru & Staf,',
+        };
+
+        $portalLink = in_array($meeting->meeting_type, ['wali_murid', 'komite'], true)
+            ? route('portal.parent')
+            : route('academic.meetings.show', $meeting->id);
+
+        $closingPrompt = in_array($meeting->meeting_type, ['wali_murid', 'komite'], true)
+            ? 'Bapak/Ibu diharapkan hadir tepat waktu. Detail undangan dan konfirmasi kehadiran juga tersedia melalui Portal Orang Tua:'
+            : 'Bapak/Ibu diharapkan hadir tepat waktu dan mengisi presensi serta tanda tangan digital melalui tautan sistem:';
 
         $text = "*UNDANGAN RESMI RAPAT {$schoolName}*\n\n"
-            ."Kepada Yth. Bapak/Ibu Dewan Guru & Staf,\n"
-            ."Dengan hormat, mengundang kehadiran Bapak/Ibu dalam agenda rapat kedinasan:\n\n"
+            ."{$recipientLine}\n"
+            ."Dengan hormat, kami mengundang kehadiran Bapak/Ibu dalam agenda rapat:\n\n"
             ."📌 *Agenda:* {$meeting->title}\n"
             ."🏷️ *Jenis:* {$meeting->type_label}\n"
             .'📅 *Hari/Tanggal:* '.$meeting->meeting_date->translatedFormat('l, d F Y')."\n"
             ."⏰ *Waktu:* {$meeting->start_time} WIB ".($meeting->end_time ? "s/d {$meeting->end_time} WIB" : 's/d Selesai')."\n"
             ."📍 *Tempat:* {$meeting->location}\n"
             .($meeting->meeting_link ? "🔗 *Tautan Online:* {$meeting->meeting_link}\n" : '')
-            .'👤 *Pimpinan Rapat:* '.($meeting->leader_name ?: 'Kepala Sekolah')."\n\n"
+            .'👤 *Pimpinan Rapat:* '.($meeting->leader_name ?: $schoolInfo['principal_name'])."\n\n"
             .($meeting->agenda ? "📝 *Pokok Pembahasan:*\n{$meeting->agenda}\n\n" : '')
-            ."Bapak/Ibu diharapkan hadir tepat waktu dan mengisi presensi serta tanda tangan digital melalui tautan sistem:\n"
-            .route('academic.meetings.show', $meeting->id)."\n\n"
+            ."{$closingPrompt}\n"
+            ."{$portalLink}\n\n"
             .'Demikian undangan ini kami sampaikan, atas perhatian dan kerja samanya diucapkan terima kasih.';
 
         return response()->json([
             'text' => $text,
             'wa_url' => 'https://api.whatsapp.com/send?text='.urlencode($text),
         ]);
+    }
+
+    /**
+     * Render PDF Surat Undangan Rapat Resmi.
+     */
+    private function renderInvitationPdf(SchoolMeeting $meeting): HttpResponse
+    {
+        $schoolInfo = $this->resolveSchoolInfo();
+        $invitationNumber = str_replace('BAP-RAPAT/', 'UND-RAPAT/', (string) ($meeting->meeting_number ?: 'UND-RAPAT/'.$meeting->id));
+
+        $recipientLabel = match ($meeting->meeting_type) {
+            'wali_murid' => 'Bapak/Ibu Orang Tua / Wali Murid',
+            'komite' => 'Pengurus & Anggota Komite Sekolah',
+            default => $meeting->target_audience ?: 'Bapak/Ibu Dewan Guru & Staf Tata Usaha',
+        };
+
+        $pdf = Pdf::loadView('pdf.meeting-invitation', [
+            'meeting' => $meeting,
+            'schoolInfo' => $schoolInfo,
+            'invitationNumber' => $invitationNumber,
+            'recipientLabel' => $recipientLabel,
+            'printedAt' => now(),
+        ])->setPaper('A4', 'portrait');
+
+        $fileName = 'Undangan-Rapat-'.Str::slug($meeting->title).'-'.date('Ymd').'.pdf';
+
+        return $pdf->stream($fileName);
+    }
+
+    /**
+     * Ambil identitas resmi sekolah untuk kop surat undangan, BAP, dan WA.
+     *
+     * @return array{name: string, npsn: string, address: string, phone: string, email: string, principal_name: string}
+     */
+    private function resolveSchoolInfo(): array
+    {
+        $website = SchoolWebsite::first();
+        $tenant = (function_exists('tenant') && tenant())
+            ? tenant()
+            : (auth()->user()?->tenant_id ? Tenant::find(auth()->user()->tenant_id) : Tenant::first());
+
+        $tenantName = $tenant instanceof Tenant ? (string) ($tenant->name ?? '') : '';
+        $tenantNpsn = $tenant instanceof Tenant ? (string) ($tenant->npsn ?? '') : '';
+
+        return [
+            'name' => $website?->school_name ?: ($tenantName !== '' ? $tenantName : config('app.name', 'Sekolah')),
+            'npsn' => $website?->npsn ?: ($tenantNpsn !== '' ? $tenantNpsn : '-'),
+            'address' => $website?->address ?: 'Alamat sekolah belum dikonfigurasi',
+            'phone' => $website?->phone ?: ($website?->whatsapp ?: '-'),
+            'email' => $website?->email ?: '-',
+            'principal_name' => $website?->principal_name ?: 'Kepala Sekolah',
+        ];
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\MeetingAttendance;
 use App\Models\SchoolMeeting;
+use App\Models\StudentProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -224,5 +225,136 @@ class SchoolMeetingTest extends TestCase
         $response->assertOk();
         $response->assertJsonStructure(['text', 'wa_url']);
         $this->assertStringContainsString($this->meeting->title, $response->json('text'));
+    }
+
+    public function test_can_generate_official_invitation_pdf_and_parent_wa_greeting(): void
+    {
+        $pdfResponse = $this->actingAs($this->teacher)->get("/academic/meetings/{$this->meeting->id}/invitation-pdf");
+        $pdfResponse->assertOk();
+        $this->assertEquals('application/pdf', $pdfResponse->headers->get('Content-Type'));
+
+        $parentMeeting = SchoolMeeting::create([
+            'tenant_id' => $this->admin->tenant_id,
+            'title' => 'Sosialisasi Program Kerja & Rapor Semester',
+            'meeting_type' => 'wali_murid',
+            'meeting_number' => 'BAP-RAPAT/2026/XII/009',
+            'meeting_date' => now()->addDays(3)->toDateString(),
+            'start_time' => '09:00',
+            'location' => 'Aula Utama Sekolah',
+            'status' => 'scheduled',
+        ]);
+
+        $waResponse = $this->actingAs($this->admin)->get("/academic/meetings/{$parentMeeting->id}/wa-text");
+        $waResponse->assertOk();
+        $this->assertStringContainsString('Orang Tua / Wali Murid', $waResponse->json('text'));
+    }
+
+    public function test_can_auto_invite_parents_and_sign_guest_participant_at_registration_desk(): void
+    {
+        $parentUser = User::where('email', 'ortu@sekolah.id')->firstOrFail();
+        $studentProfile = StudentProfile::first();
+        if ($studentProfile) {
+            $studentProfile->update(['parent_user_id' => $parentUser->id]);
+        }
+
+        $response = $this->actingAs($this->admin)->post('/academic/meetings', [
+            'title' => 'Rapat Pertemuan Orang Tua Kelas X',
+            'meeting_type' => 'wali_murid',
+            'meeting_date' => now()->addDays(4)->toDateString(),
+            'start_time' => '08:00',
+            'location' => 'Aula Sekolah',
+            'auto_invite_parents' => true,
+        ]);
+
+        $response->assertRedirect();
+        $meeting = SchoolMeeting::where('title', 'Rapat Pertemuan Orang Tua Kelas X')->firstOrFail();
+
+        if ($studentProfile) {
+            $this->assertDatabaseHas('meeting_attendances', [
+                'school_meeting_id' => $meeting->id,
+                'user_id' => $parentUser->id,
+            ]);
+        }
+
+        $dummySignature = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        $this->actingAs($this->admin)->post("/academic/meetings/{$meeting->id}/sign-participant", [
+            'participant_name' => 'Ibu Siti Aminah',
+            'participant_role' => 'Wali Murid X RPL 1',
+            'status' => 'hadir',
+            'signature' => $dummySignature,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('meeting_attendances', [
+            'school_meeting_id' => $meeting->id,
+            'participant_name' => 'Ibu Siti Aminah',
+            'status' => 'hadir',
+        ]);
+    }
+
+    public function test_can_serve_meeting_media_securely(): void
+    {
+        Storage::fake('public');
+
+        $photo = UploadedFile::fake()->image('dokumentasi.jpg', 800, 600);
+        $this->actingAs($this->admin)->post("/academic/meetings/{$this->meeting->id}/photos", [
+            'photo' => $photo,
+        ])->assertRedirect();
+
+        $this->actingAs($this->teacher)
+            ->get("/academic/meetings/{$this->meeting->id}/media/photo/0")
+            ->assertOk();
+
+        $this->actingAs($this->teacher)
+            ->get("/academic/meetings/{$this->meeting->id}/media/photo/99")
+            ->assertNotFound();
+    }
+
+    public function test_parent_portal_displays_meeting_invitations_and_allows_rsvp_and_pdf_download(): void
+    {
+        $parentUser = User::where('email', 'ortu@sekolah.id')->firstOrFail();
+        $studentUser = User::where('email', 'siswa@sekolah.id')->firstOrFail();
+
+        $parentMeeting = SchoolMeeting::create([
+            'tenant_id' => $this->admin->tenant_id,
+            'title' => 'Pertemuan Wali Murid & Pembagian Rapor',
+            'meeting_type' => 'wali_murid',
+            'meeting_number' => 'BAP-RAPAT/2026/XII/010',
+            'meeting_date' => now()->addDays(5)->toDateString(),
+            'start_time' => '08:30',
+            'location' => 'Ruang Aula',
+            'status' => 'scheduled',
+        ]);
+
+        $this->actingAs($parentUser)
+            ->get(route('portal.parent'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Portal/ParentDashboard')
+                ->where('meetingInvitations.0.title', 'Pertemuan Wali Murid & Pembagian Rapor')
+            );
+
+        $pdfResponse = $this->actingAs($parentUser)
+            ->get(route('portal.meetings.invitation-pdf', $parentMeeting->id));
+        $pdfResponse->assertOk();
+        $this->assertEquals('application/pdf', $pdfResponse->headers->get('Content-Type'));
+
+        $this->actingAs($parentUser)
+            ->post(route('portal.meetings.rsvp', $parentMeeting->id), ['status' => 'hadir'])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('meeting_attendances', [
+            'school_meeting_id' => $parentMeeting->id,
+            'user_id' => $parentUser->id,
+            'status' => 'hadir',
+        ]);
+
+        // Siswa tidak boleh mengakses endpoint rapat orang tua maupun internal guru
+        $this->actingAs($studentUser)
+            ->get(route('portal.meetings.invitation-pdf', $parentMeeting->id))
+            ->assertForbidden();
+        $this->actingAs($studentUser)
+            ->get(route('academic.meetings.invitation-pdf', $this->meeting->id))
+            ->assertForbidden();
     }
 }

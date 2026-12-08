@@ -139,9 +139,9 @@
 <body>
     <!-- KOP SURAT RESMI -->
     <div class="kop">
-        <h1>{{ $schoolName }}</h1>
-        <h2>BERITA ACARA & NOTULEN RAPAT KEDINASAN</h2>
-        <p>Sistem Informasi Manajemen Sekolah Terpadu (Paperless Meeting Record)</p>
+        <h1>{{ $schoolInfo['name'] ?? $schoolName }}</h1>
+        <h2>BERITA ACARA & NOTULEN RAPAT</h2>
+        <p>NPSN: {{ $schoolInfo['npsn'] ?? '-' }} &bull; {{ $schoolInfo['address'] ?? 'Sistem Informasi Manajemen Sekolah Terpadu' }}</p>
     </div>
 
     <!-- JUDUL DAN NOMOR BAP -->

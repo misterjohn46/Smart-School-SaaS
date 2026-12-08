@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 const props = defineProps({
     meetings: Object,
@@ -20,6 +20,7 @@ const adminMenus = [
     { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
     { label: 'PPDB Murid Baru', route: 'academic.ppdb.index', icon: 'users' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
+    { label: 'Buku Tamu Digital', route: 'front-office.guestbook.index', icon: 'id-card' },
     { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
     { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
     { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
@@ -77,7 +78,27 @@ const form = useForm({
     agenda: '',
     target_audience: 'Seluruh Dewan Guru & Staf TU',
     auto_invite_teachers: true,
+    auto_invite_parents: false,
 });
+
+watch(
+    () => form.meeting_type,
+    (newType) => {
+        if (newType === 'wali_murid') {
+            form.auto_invite_teachers = false;
+            form.auto_invite_parents = true;
+            form.target_audience = 'Orang Tua / Wali Murid';
+        } else if (newType === 'komite') {
+            form.auto_invite_teachers = false;
+            form.auto_invite_parents = true;
+            form.target_audience = 'Pengurus & Anggota Komite Sekolah';
+        } else {
+            form.auto_invite_teachers = true;
+            form.auto_invite_parents = false;
+            form.target_audience = 'Seluruh Dewan Guru & Staf TU';
+        }
+    }
+);
 
 const openCreateModal = () => {
     form.reset();
@@ -87,6 +108,7 @@ const openCreateModal = () => {
     form.location = 'Ruang Guru & Meeting Hall';
     form.target_audience = 'Seluruh Dewan Guru & Staf TU';
     form.auto_invite_teachers = true;
+    form.auto_invite_parents = false;
     if (props.teachers.length > 0) {
         form.leader_user_id = props.teachers[0].id;
     }
@@ -274,6 +296,15 @@ const meetingTypeLabels = {
                         </Link>
 
                         <a
+                            :href="route('academic.meetings.invitation-pdf', m.id)"
+                            target="_blank"
+                            class="p-2 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-xl text-xs font-bold transition-colors"
+                            title="Unduh / Cetak Surat Undangan Rapat PDF"
+                        >
+                            <span>✉️</span>
+                        </a>
+
+                        <a
                             :href="route('academic.meetings.bap-pdf', m.id)"
                             target="_blank"
                             class="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors"
@@ -394,10 +425,14 @@ const meetingTypeLabels = {
                         ></textarea>
                     </div>
 
-                    <div class="p-3 bg-indigo-50/60 border border-indigo-100 rounded-2xl">
+                    <div class="p-3 bg-indigo-50/60 border border-indigo-100 rounded-2xl space-y-2">
                         <label class="flex items-center gap-2.5 cursor-pointer">
                             <input type="checkbox" v-model="form.auto_invite_teachers" class="accent-indigo-600 rounded" />
                             <span class="font-bold text-indigo-900">Otomatis Masukkan Seluruh Dewan Guru ke Lembar Presensi</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 cursor-pointer">
+                            <input type="checkbox" v-model="form.auto_invite_parents" class="accent-indigo-600 rounded" />
+                            <span class="font-bold text-sky-900">Otomatis Masukkan Seluruh Orang Tua / Wali Murid ke Lembar Presensi (Cocok untuk Rapat Wali Murid)</span>
                         </label>
                     </div>
 

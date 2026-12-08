@@ -1,11 +1,20 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 
 const props = defineProps({
     parent: Object,
     children: Array,
+    meetingInvitations: {
+        type: Array,
+        default: () => [],
+    },
+    flashStatus: String,
 });
+
+const sendMeetingRsvp = (meetingId, status) => {
+    router.post(route('portal.meetings.rsvp', meetingId), { status }, { preserveScroll: true });
+};
 
 const selectedChildIndex = ref(0);
 
@@ -198,6 +207,79 @@ const activeChild = computed(() => {
                     </div>
                 </div>
             </template>
+
+            <!-- 6. Undangan & Agenda Rapat Sekolah / Wali Murid -->
+            <div class="rounded-2xl bg-slate-900/80 backdrop-blur-md p-4 border border-slate-800">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Undangan Rapat Wali Murid &amp; Sekolah
+                    </h3>
+                    <span class="text-[11px] text-slate-400">{{ meetingInvitations.length }} Agenda</span>
+                </div>
+
+                <div v-if="flashStatus" class="mb-3 p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-xs text-emerald-300">
+                    {{ flashStatus }}
+                </div>
+
+                <div v-if="meetingInvitations.length" class="space-y-3">
+                    <div
+                        v-for="inv in meetingInvitations"
+                        :key="inv.id"
+                        class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400">{{ inv.type_label }}</span>
+                                <h4 class="text-xs font-bold text-white mt-0.5">{{ inv.title }}</h4>
+                            </div>
+                            <span
+                                v-if="inv.rsvp_status"
+                                class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                                :class="inv.rsvp_status === 'hadir' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'"
+                            >
+                                {{ inv.rsvp_status === 'hadir' ? 'Konfirmasi Hadir' : 'Konfirmasi Izin' }}
+                            </span>
+                        </div>
+
+                        <div class="text-[11px] text-slate-400 space-y-0.5">
+                            <div>{{ inv.meeting_date_formatted }} &bull; {{ inv.start_time }} WIB</div>
+                            <div>Tempat: {{ inv.location }}</div>
+                            <div v-if="inv.agenda" class="text-slate-300 pt-1">{{ inv.agenda }}</div>
+                        </div>
+
+                        <div class="pt-2 flex flex-wrap items-center gap-2">
+                            <a
+                                :href="route('portal.meetings.invitation-pdf', inv.id)"
+                                target="_blank"
+                                rel="noopener"
+                                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold transition"
+                            >
+                                Unduh Surat Undangan PDF
+                            </a>
+                            <button
+                                type="button"
+                                @click="sendMeetingRsvp(inv.id, 'hadir')"
+                                class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold transition"
+                            >
+                                Konfirmasi Hadir
+                            </button>
+                            <button
+                                type="button"
+                                @click="sendMeetingRsvp(inv.id, 'izin')"
+                                class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-semibold transition"
+                            >
+                                Izin
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div v-else class="p-3 rounded-xl bg-slate-950/40 border border-slate-800 text-xs text-slate-400">
+                    Belum ada agenda rapat wali murid atau komite yang dijadwalkan.
+                </div>
+            </div>
         </main>
     </div>
 </template>

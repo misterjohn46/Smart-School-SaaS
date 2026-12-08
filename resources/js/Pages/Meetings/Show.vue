@@ -21,6 +21,7 @@ const adminMenus = [
     { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
     { label: 'PPDB Murid Baru', route: 'academic.ppdb.index', icon: 'users' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
+    { label: 'Buku Tamu Digital', route: 'front-office.guestbook.index', icon: 'id-card' },
     { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
     { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
     { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
@@ -188,6 +189,126 @@ const copyWaText = () => {
     alert('Teks undangan rapat berhasil disalin ke clipboard!');
 };
 
+// Modal Meja Registrasi Tamu / Wali Murid (TTD di Lokasi)
+const isGuestSignModalOpen = ref(false);
+const guestSignCanvas = ref(null);
+const isGuestDrawing = ref(false);
+const hasGuestDrawn = ref(false);
+
+const guestSignForm = useForm({
+    attendance_id: '',
+    participant_name: '',
+    participant_role: 'Orang Tua / Wali Murid',
+    status: 'hadir',
+    notes: '',
+    signature: null,
+});
+
+const openGuestSignModal = (presetAttendance = null) => {
+    guestSignForm.reset();
+    guestSignForm.clearErrors();
+    guestSignForm.status = 'hadir';
+    if (presetAttendance) {
+        guestSignForm.attendance_id = presetAttendance.id;
+        guestSignForm.participant_name = presetAttendance.participant_name;
+        guestSignForm.participant_role = presetAttendance.participant_role || 'Orang Tua / Wali Murid';
+    } else {
+        guestSignForm.participant_role = props.meeting.meeting_type === 'wali_murid'
+            ? 'Orang Tua / Wali Murid'
+            : 'Tamu / Undangan';
+    }
+    hasGuestDrawn.value = false;
+    isGuestSignModalOpen.value = true;
+    setTimeout(() => {
+        initGuestCanvas();
+    }, 150);
+};
+
+const onSelectExistingAttendance = () => {
+    const found = (props.meeting.attendances || []).find((a) => Number(a.id) === Number(guestSignForm.attendance_id));
+    if (found) {
+        guestSignForm.participant_name = found.participant_name;
+        guestSignForm.participant_role = found.participant_role || 'Peserta';
+    }
+};
+
+const initGuestCanvas = () => {
+    const canvas = guestSignCanvas.value;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#0f172a';
+    clearGuestCanvas();
+};
+
+const clearGuestCanvas = () => {
+    const canvas = guestSignCanvas.value;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasGuestDrawn.value = false;
+};
+
+const getGuestPos = (e) => {
+    const canvas = guestSignCanvas.value;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    if (e.touches && e.touches.length > 0) {
+        return {
+            x: (e.touches[0].clientX - rect.left) * scaleX,
+            y: (e.touches[0].clientY - rect.top) * scaleY,
+        };
+    }
+    return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+    };
+};
+
+const startGuestDrawing = (e) => {
+    isGuestDrawing.value = true;
+    hasGuestDrawn.value = true;
+    drawGuest(e);
+};
+
+const stopGuestDrawing = () => {
+    isGuestDrawing.value = false;
+    const canvas = guestSignCanvas.value;
+    if (canvas) {
+        canvas.getContext('2d').beginPath();
+    }
+};
+
+const drawGuest = (e) => {
+    if (!isGuestDrawing.value) return;
+    const canvas = guestSignCanvas.value;
+    const ctx = canvas.getContext('2d');
+    const pos = getGuestPos(e);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+};
+
+const submitGuestSign = () => {
+    if (guestSignForm.status === 'hadir' && !hasGuestDrawn.value) {
+        alert('Mohon bubuhkan tanda tangan peserta pada kotak kanvas.');
+        return;
+    }
+    if (guestSignCanvas.value && hasGuestDrawn.value) {
+        guestSignForm.signature = guestSignCanvas.value.toDataURL('image/png');
+    }
+    guestSignForm.post(route('academic.meetings.sign-participant', props.meeting.id), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isGuestSignModalOpen.value = false;
+        },
+    });
+};
+
 // Modal Tambah Peserta Manual
 const isAddParticipantModalOpen = ref(false);
 const participantForm = useForm({
@@ -323,6 +444,15 @@ const submitUploadAttachment = () => {
                     >
                         <span>📲</span> Broadcast WA
                     </button>
+
+                    <a
+                        :href="route('academic.meetings.invitation-pdf', meeting.id)"
+                        target="_blank"
+                        class="px-4 py-2.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+                        title="Unduh Surat Undangan Rapat Resmi PDF"
+                    >
+                        <span>✉️</span> Undangan PDF
+                    </a>
 
                     <a
                         :href="route('academic.meetings.bap-pdf', meeting.id)"
@@ -531,12 +661,22 @@ const submitUploadAttachment = () => {
                         <span class="text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg border border-purple-200">✍️ Sudah TTD: {{ attendancesStats.signed }}</span>
                     </div>
 
-                    <button
-                        @click="isAddParticipantModalOpen = true"
-                        class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
-                    >
-                        <span>+</span> Tambah Peserta Manual
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="openGuestSignModal()"
+                            class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs"
+                        >
+                            <span>✍️</span> Meja Registrasi / TTD Wali Murid
+                        </button>
+
+                        <button
+                            @click="isAddParticipantModalOpen = true"
+                            class="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+                        >
+                            <span>+</span> Tambah Peserta Manual
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Tabel Presensi -->
@@ -633,9 +773,9 @@ const submitUploadAttachment = () => {
                             :key="pIdx"
                             class="group relative rounded-2xl overflow-hidden border border-slate-200 aspect-video bg-slate-100"
                         >
-                            <img :src="`/storage/${photo}`" alt="Dokumentasi" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                            <img :src="route('academic.meetings.media', { id: meeting.id, type: 'photo', index: pIdx })" alt="Dokumentasi" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                             <a
-                                :href="`/storage/${photo}`"
+                                :href="route('academic.meetings.media', { id: meeting.id, type: 'photo', index: pIdx })"
                                 target="_blank"
                                 class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold"
                             >
@@ -682,7 +822,7 @@ const submitUploadAttachment = () => {
                             </div>
 
                             <a
-                                :href="`/storage/${att.path}`"
+                                :href="route('academic.meetings.media', { id: meeting.id, type: 'attachment', index: aIdx })"
                                 target="_blank"
                                 class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-bold text-slate-700 shadow-2xs"
                             >
@@ -873,6 +1013,76 @@ const submitUploadAttachment = () => {
                         <button type="button" @click="isAddParticipantModalOpen = false" class="px-4 py-2 border rounded-xl text-slate-600">Batal</button>
                         <button type="submit" :disabled="participantForm.processing" class="px-5 py-2 bg-indigo-600 text-white rounded-xl font-bold shadow-xs">
                             Tambahkan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- MODAL MEJA REGISTRASI / TTD PESERTA & WALI MURID -->
+        <div v-if="isGuestSignModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="font-extrabold text-slate-900 text-base">Meja Registrasi &amp; Tanda Tangan Peserta</h3>
+                    <button type="button" @click="isGuestSignModalOpen = false" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+
+                <form @submit.prevent="submitGuestSign" class="space-y-3.5 text-xs">
+                    <div v-if="meeting.attendances?.length">
+                        <label class="block font-bold text-slate-700 mb-1">Pilih dari Daftar Undangan (Opsional)</label>
+                        <select v-model="guestSignForm.attendance_id" @change="onSelectExistingAttendance" class="w-full px-3 py-2 border rounded-xl bg-slate-50 text-xs">
+                            <option value="">-- Tamu / Peserta Baru --</option>
+                            <option v-for="att in meeting.attendances" :key="att.id" :value="att.id">
+                                {{ att.participant_name }} ({{ att.participant_role }})
+                            </option>
+                        </select>
+                    </div>
+
+                    <div v-if="!guestSignForm.attendance_id">
+                        <label class="block font-bold text-slate-700 mb-1">Nama Lengkap <span class="text-rose-500">*</span></label>
+                        <input v-model="guestSignForm.participant_name" type="text" required placeholder="Nama wali murid / peserta..." class="w-full px-3 py-2 border rounded-xl bg-slate-50 text-xs" />
+                    </div>
+
+                    <div v-if="!guestSignForm.attendance_id">
+                        <label class="block font-bold text-slate-700 mb-1">Peran / Keterangan</label>
+                        <input v-model="guestSignForm.participant_role" type="text" placeholder="Wali Murid X RPL 1 / Komite" class="w-full px-3 py-2 border rounded-xl bg-slate-50 text-xs" />
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Status Kehadiran</label>
+                        <select v-model="guestSignForm.status" class="w-full px-3 py-2 border rounded-xl bg-slate-50 text-xs">
+                            <option value="hadir">Hadir</option>
+                            <option value="izin">Izin</option>
+                            <option value="sakit">Sakit</option>
+                        </select>
+                    </div>
+
+                    <div v-if="guestSignForm.status === 'hadir'" class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="font-bold text-slate-700">Tanda Tangan Digital Peserta</label>
+                            <button type="button" @click="clearGuestCanvas" class="text-[11px] font-bold text-indigo-600 hover:underline">Bersihkan</button>
+                        </div>
+                        <div class="border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50 overflow-hidden">
+                            <canvas
+                                ref="guestSignCanvas"
+                                width="360"
+                                height="140"
+                                class="w-full h-36 cursor-crosshair touch-none block mx-auto"
+                                @mousedown="startGuestDrawing"
+                                @mousemove="drawGuest"
+                                @mouseup="stopGuestDrawing"
+                                @mouseleave="stopGuestDrawing"
+                                @touchstart.prevent="startGuestDrawing"
+                                @touchmove.prevent="drawGuest"
+                                @touchend.prevent="stopGuestDrawing"
+                            ></canvas>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                        <button type="button" @click="isGuestSignModalOpen = false" class="px-4 py-2 border rounded-xl text-slate-600">Batal</button>
+                        <button type="submit" :disabled="guestSignForm.processing" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-xs">
+                            {{ guestSignForm.processing ? 'Menyimpan...' : 'Simpan Kehadiran & TTD' }}
                         </button>
                     </div>
                 </form>

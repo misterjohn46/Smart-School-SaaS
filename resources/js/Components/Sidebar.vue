@@ -37,6 +37,7 @@ const teacherMenus = [
     { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
     { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
     { label: 'Tata Tertib Siswa', route: 'counseling.violations.index', icon: 'clipboard-check' },
+    { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
 ];
 
 // Menu Administrator Sekolah & Staf TU

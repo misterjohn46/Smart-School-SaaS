@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
 use App\Models\Attendance;
+use App\Models\SchoolMeeting;
 use App\Models\StudentBill;
 use App\Models\StudentProfile;
 use App\Models\StudentViolation;
@@ -161,6 +162,32 @@ class PortalController extends Controller
                 ];
             });
 
+        $meetingInvitations = SchoolMeeting::with(['attendances' => fn ($q) => $q->where('user_id', $user->id)])
+            ->whereIn('meeting_type', ['wali_murid', 'komite', 'pleno'])
+            ->where('status', '!=', 'cancelled')
+            ->orderByDesc('meeting_date')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get()
+            ->map(function (SchoolMeeting $m) {
+                $myAtt = $m->attendances->first();
+
+                return [
+                    'id' => $m->id,
+                    'title' => $m->title,
+                    'type_label' => $m->type_label,
+                    'meeting_date_formatted' => $m->meeting_date->translatedFormat('l, d M Y'),
+                    'start_time' => $m->start_time,
+                    'end_time' => $m->end_time,
+                    'location' => $m->location,
+                    'meeting_link' => $m->meeting_link,
+                    'agenda' => $m->agenda,
+                    'status' => $m->status,
+                    'rsvp_status' => $myAtt?->signed_at ? $myAtt->status : null,
+                ];
+            })
+            ->values();
+
         return Inertia::render('Portal/ParentDashboard', [
             'parent' => [
                 'name' => $user->name,
@@ -168,6 +195,8 @@ class PortalController extends Controller
                 'phone' => $user->phone_number ?? '081234567890',
             ],
             'children' => $children,
+            'meetingInvitations' => $meetingInvitations,
+            'flashStatus' => $request->session()->get('status'),
         ]);
     }
 

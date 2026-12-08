@@ -119,6 +119,12 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 Route::middleware(['auth'])->group(function () {
     Route::get('/portal/siswa', [PortalController::class, 'student'])->name('portal.student');
     Route::get('/portal/orangtua', [PortalController::class, 'parent'])->name('portal.parent');
+    Route::get('/portal/orangtua/meetings/{id}/invitation-pdf', [MeetingController::class, 'parentInvitationPdf'])
+        ->middleware('role:orang_tua|admin|kepala_sekolah')
+        ->name('portal.meetings.invitation-pdf');
+    Route::post('/portal/orangtua/meetings/{id}/rsvp', [MeetingController::class, 'parentRsvp'])
+        ->middleware('role:orang_tua|admin|kepala_sekolah')
+        ->name('portal.meetings.rsvp');
 
     // E-Learning (Materi & Tugas Harian) & Papan Pengumuman Sekolah
     Route::get('/academic/learning', [LearningController::class, 'index'])->name('academic.learning.index');
@@ -311,9 +317,15 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::put('/academic/meetings/{id}', [MeetingController::class, 'update'])->name('academic.meetings.update');
     Route::put('/academic/meetings/{id}/notes', [MeetingController::class, 'updateNotes'])->name('academic.meetings.notes');
     Route::post('/academic/meetings/{id}/sign', [MeetingController::class, 'signAttendance'])->name('academic.meetings.sign');
+    Route::post('/academic/meetings/{id}/sign-participant', [MeetingController::class, 'signGuestParticipant'])->name('academic.meetings.sign-participant');
     Route::post('/academic/meetings/{id}/participants', [MeetingController::class, 'addParticipant'])->name('academic.meetings.participants.store');
     Route::post('/academic/meetings/{id}/photos', [MeetingController::class, 'uploadPhoto'])->name('academic.meetings.photos.store');
     Route::post('/academic/meetings/{id}/attachments', [MeetingController::class, 'uploadAttachment'])->name('academic.meetings.attachments.store');
+    Route::get('/academic/meetings/{id}/media/{type}/{index}', [MeetingController::class, 'media'])
+        ->whereIn('type', ['photo', 'attachment'])
+        ->whereNumber('index')
+        ->name('academic.meetings.media');
+    Route::get('/academic/meetings/{id}/invitation-pdf', [MeetingController::class, 'generateInvitationPdf'])->name('academic.meetings.invitation-pdf');
     Route::get('/academic/meetings/{id}/bap-pdf', [MeetingController::class, 'generateBapPdf'])->name('academic.meetings.bap-pdf');
     Route::get('/academic/meetings/{id}/wa-text', [MeetingController::class, 'whatsappShareText'])->name('academic.meetings.wa-text');
     Route::delete('/academic/meetings/{id}', [MeetingController::class, 'destroy'])->name('academic.meetings.destroy');
