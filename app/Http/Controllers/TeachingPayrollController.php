@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\TeacherProfile;
 use App\Models\TeachingJournal;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -98,7 +99,7 @@ class TeachingPayrollController extends Controller
         return $this->tenantId($request) ?? '';
     }
 
-    private function teachers(Request $request): \Illuminate\Database\Eloquent\Builder
+    private function teachers(Request $request): Builder
     {
         return TeacherProfile::where('tenant_id', $this->tenantId($request));
     }
@@ -143,10 +144,12 @@ class TeachingPayrollController extends Controller
             $label = "{$teacher->full_name} · {$date} · {$journal->topic_title}";
             if ($journal->status === 'pengganti') {
                 $issues[] = "{$label}: minta admin menyesuaikan jurnal ke akun guru yang benar-benar mengajar dan verifikasi ulang.";
+
                 continue;
             }
             if (! $journal->verified_at || ! $journal->verified_by_user_id) {
                 $issues[] = "{$label}: menunggu verifikasi jurnal.";
+
                 continue;
             }
 
