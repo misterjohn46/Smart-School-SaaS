@@ -207,6 +207,10 @@ class CbtDocxImporterService
         }
 
         foreach ($childElements as $el) {
+            if (! $el instanceof DOMElement) {
+                continue;
+            }
+
             if ($el->nodeName === 'w:t') {
                 $text = $el->textContent;
                 $pPlainText .= $text;
