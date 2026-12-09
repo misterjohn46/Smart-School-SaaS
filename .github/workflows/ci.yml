@@ -79,8 +79,13 @@ jobs:
 
           cd "$APP_PATH"
 
+          if ! git diff --quiet -- package-lock.json || ! git diff --cached --quiet -- package-lock.json; then
+            echo "==> Preserving local package-lock.json changes in Git stash..."
+            git -c user.name="VPS deployment" -c user.email="deploy@localhost" stash push --message "deploy-preserve-package-lock-$(date -u +%Y%m%dT%H%M%SZ)" -- package-lock.json
+          fi
+
           echo "==> Pulling latest main branch..."
-          git pull origin main
+          git pull --ff-only origin main
 
           echo "==> Installing Composer dependencies..."
           if command -v composer >/dev/null 2>&1; then
