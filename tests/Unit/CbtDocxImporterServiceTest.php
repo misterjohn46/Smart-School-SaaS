@@ -156,4 +156,63 @@ class CbtDocxImporterServiceTest extends TestCase
 
         @unlink($docxPath);
     }
+
+    public function test_can_import_word_equations_as_renderable_latex(): void
+    {
+        $teacher = User::factory()->create();
+        $subject = Subject::create([
+            'code' => 'MAT-01',
+            'name' => 'Matematika',
+            'kkm' => 75,
+            'type' => 'umum',
+            'is_active' => true,
+        ]);
+        $bank = CbtBank::create([
+            'title' => 'Bank Soal Matematika',
+            'subject_id' => $subject->id,
+            'teacher_user_id' => $teacher->id,
+            'passing_score' => 75,
+            'total_questions' => 0,
+            'is_active' => true,
+        ]);
+
+        $docxPath = tempnam(sys_get_temp_dir(), 'test_math_').'.docx';
+        $zip = new \ZipArchive;
+        $zip->open($docxPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('word/document.xml', <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">
+  <w:body>
+    <w:p>
+      <w:r><w:t>1. Hitung </w:t></w:r>
+      <m:oMath>
+        <m:sSup>
+          <m:e><m:r><m:t>x</m:t></m:r></m:e>
+          <m:sup><m:r><m:t>2</m:t></m:r></m:sup>
+        </m:sSup>
+        <m:r><m:t> + </m:t></m:r>
+        <m:f>
+          <m:num><m:r><m:t>1</m:t></m:r></m:num>
+          <m:den><m:r><m:t>2</m:t></m:r></m:den>
+        </m:f>
+      </m:oMath>
+    </w:p>
+    <w:p><w:r><w:t>A. Satu</w:t></w:r></w:p>
+    <w:p><w:r><w:t>B. Dua</w:t></w:r></w:p>
+    <w:p><w:r><w:t>Kunci: A</w:t></w:r></w:p>
+  </w:body>
+</w:document>
+XML);
+        $zip->close();
+
+        $result = (new CbtDocxImporterService)->import($docxPath, $bank);
+
+        $this->assertSame(1, $result['total_imported']);
+        $question = $bank->questions()->first();
+        $this->assertNotNull($question);
+        $this->assertStringContainsString('\({x}^{2} + \frac{1}{2}\)', $question->question_text);
+
+        @unlink($docxPath);
+    }
 }

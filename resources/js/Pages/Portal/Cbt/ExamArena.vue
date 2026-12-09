@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
+import { formatMathText } from '@/Utils/math';
 
 const props = defineProps({
     exam: Object,
@@ -71,10 +72,7 @@ const formattedTime = computed(() => {
     return `${pad(minutes)}:${pad(seconds)}`;
 });
 
-const formatQuestionText = (text) => {
-    if (!text) return '';
-    return String(text).replace(/https?:\/\/[^\/]+\/storage\//g, '/storage/');
-};
+const formatQuestionText = formatMathText;
 
 // =========================================================================
 // INTERAKSI BUTIR SOAL & AUTOSAVE
@@ -472,7 +470,7 @@ onBeforeUnmount(() => {
                                 <span v-if="isComplexQuestion && isOptionSelected(opt.key)">✓</span>
                                 <span v-else>{{ opt.key }}</span>
                             </div>
-                            <span class="text-xs sm:text-sm font-medium leading-snug" v-html="opt.text"></span>
+                            <span class="text-xs sm:text-sm font-medium leading-snug" v-html="formatMathText(opt.text)"></span>
                         </div>
                     </div>
 

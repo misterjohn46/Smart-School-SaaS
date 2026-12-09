@@ -2,6 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
+import { formatMathText } from '@/Utils/math';
 
 const props = defineProps({
     exams: Array,
@@ -20,10 +21,7 @@ const activeTab = ref('exams'); // 'exams' | 'banks' | 'submissions'
 const selectedBankFilter = ref('all');
 const selectedExamFilter = ref('all');
 
-const formatQuestionText = (text) => {
-    if (!text) return '';
-    return String(text).replace(/https?:\/\/[^\/]+\/storage\//g, '/storage/');
-};
+const formatQuestionText = formatMathText;
 
 // Modals
 const isExamModalOpen = ref(false);
@@ -650,7 +648,7 @@ const copyToClipboard = (text) => {
                                         >
                                             {{ opt.key }}
                                         </span>
-                                        <span v-html="opt.text"></span>
+                                        <span v-html="formatMathText(opt.text)"></span>
                                         <span v-if="(q.correct_answer || '').split(',').map(s => s.trim().toUpperCase()).includes(opt.key)" class="ml-auto text-[10px] text-emerald-700 font-bold">✓ Kunci</span>
                                     </div>
                                 </div>
@@ -1146,7 +1144,7 @@ const copyToClipboard = (text) => {
                         </a>
                     </div>
                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                        <strong>Aturan Pengetikan Word:</strong> Tulis nomor soal (1., 2.), opsi (A., B., C., D.), dan kunci (<em>Kunci: B</em> atau untuk kompleks <em>Kunci: A, C</em>). Gambar disisipkan langsung di Word via <em>Insert &gt; Picture</em>.
+                        <strong>Aturan Pengetikan Word:</strong> Tulis nomor soal (1., 2.), opsi (A., B., C., D.), dan kunci (<em>Kunci: B</em> atau untuk kompleks <em>Kunci: A, C</em>). Rumus dari fitur <em>Insert &gt; Equation</em> akan diproses otomatis. Gambar disisipkan langsung di Word via <em>Insert &gt; Picture</em>.
                     </p>
                 </div>
 

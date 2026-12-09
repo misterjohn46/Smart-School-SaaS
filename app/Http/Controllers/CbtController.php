@@ -970,6 +970,18 @@ class CbtController extends Controller
                 '20',
             ]);
 
+            fputcsv($output, [
+                'Hitung nilai \(x^2 + 2x + 1\) untuk \(x=3\)',
+                'short_answer',
+                '',
+                '',
+                '',
+                '',
+                '16',
+                'Gunakan rumus \((x+1)^2\).',
+                '10',
+            ]);
+
             fclose($output);
         }, 200, $headers);
     }

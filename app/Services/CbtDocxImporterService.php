@@ -131,6 +131,7 @@ class CbtDocxImporterService
         $xpath->registerNamespace('a', 'http://schemas.openxmlformats.org/drawingml/2006/main');
         $xpath->registerNamespace('r', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships');
         $xpath->registerNamespace('v', 'urn:schemas-microsoft-com:vml');
+        $xpath->registerNamespace('m', 'http://schemas.openxmlformats.org/officeDocument/2006/math');
 
         // Pastikan direktori public storage cbt_questions tersedia
         if (! Storage::disk('public')->exists('cbt_questions')) {
@@ -197,7 +198,10 @@ class CbtDocxImporterService
         $pPlainText = '';
         $hasImage = false;
 
-        $childElements = $xpath->query('.//w:t | .//a:blip | .//v:imagedata | .//w:br', $p);
+        $childElements = $xpath->query(
+            './/w:t[not(ancestor::m:oMath or ancestor::m:oMathPara)] | .//m:oMathPara | .//m:oMath[not(ancestor::m:oMathPara)] | .//a:blip | .//v:imagedata | .//w:br',
+            $p
+        );
         if (! $childElements) {
             return null;
         }
@@ -207,6 +211,12 @@ class CbtDocxImporterService
                 $text = $el->textContent;
                 $pPlainText .= $text;
                 $pHtml .= htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            } elseif ($el->nodeName === 'm:oMath' || $el->nodeName === 'm:oMathPara') {
+                $latex = $this->officeMathToLatex($el);
+                if ($latex !== '') {
+                    $pPlainText .= ' '.$latex.' ';
+                    $pHtml .= htmlspecialchars('\\('.$latex.'\\)', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                }
             } elseif ($el->nodeName === 'w:br') {
                 $pPlainText .= "\n";
                 $pHtml .= '<br/>';
@@ -242,6 +252,156 @@ class CbtDocxImporterService
             'has_image' => $hasImage,
             'is_table' => false,
         ];
+    }
+
+    /**
+     * Convert Word's Office Math Markup Language (OMML) into a LaTeX expression.
+     */
+    protected function officeMathToLatex(DOMElement $node): string
+    {
+        $children = [];
+        foreach ($node->childNodes as $child) {
+            if ($child instanceof DOMElement) {
+                $children[] = $child;
+            }
+        }
+
+        $child = function (string $name) use ($children): ?DOMElement {
+            foreach ($children as $element) {
+                if ($element->localName === $name) {
+                    return $element;
+                }
+            }
+
+            return null;
+        };
+        $render = fn (?DOMElement $element): string => $element ? $this->officeMathToLatex($element) : '';
+        $content = fn (): string => implode('', array_map($render, $children));
+
+        switch ($node->localName) {
+            case 'oMath':
+            case 'oMathPara':
+            case 'e':
+            case 'num':
+            case 'den':
+            case 'sub':
+            case 'sup':
+            case 'deg':
+            case 'fName':
+                return $content();
+
+            case 'r':
+                $text = '';
+                foreach ($node->getElementsByTagNameNS('http://schemas.openxmlformats.org/officeDocument/2006/math', 't') as $textNode) {
+                    $text .= $textNode->textContent;
+                }
+
+                return strtr($text, [
+                    '−' => '-',
+                    '×' => '\\times ',
+                    '÷' => '\\div ',
+                    '≤' => '\\le ',
+                    '≥' => '\\ge ',
+                    '≠' => '\\ne ',
+                    '∞' => '\\infty ',
+                    'π' => '\\pi ',
+                    'α' => '\\alpha ',
+                    'β' => '\\beta ',
+                    'θ' => '\\theta ',
+                    '√' => '\\sqrt{}',
+                ]);
+
+            case 'f':
+                return '\\frac{'.$render($child('num')).'}{'.$render($child('den')).'}';
+
+            case 'sSup':
+                return '{'.$render($child('e')).'}^{'.$render($child('sup')).'}';
+
+            case 'sSub':
+                return '{'.$render($child('e')).'}_{'.$render($child('sub')).'}';
+
+            case 'sSubSup':
+                return '{'.$render($child('e')).'}_{'.$render($child('sub')).'}^{'.$render($child('sup')).'}';
+
+            case 'rad':
+                $degree = $render($child('deg'));
+                $radical = '\\sqrt';
+
+                if ($degree !== '') {
+                    $radical .= '['.$degree.']';
+                }
+
+                return $radical.'{'.$render($child('e')).'}';
+
+            case 'd':
+                $properties = $child('dPr');
+                $open = $this->officeMathPropertyValue($properties, 'begChr', '(');
+                $close = $this->officeMathPropertyValue($properties, 'endChr', ')');
+                $inner = $render($child('e'));
+
+                return '\\left'.$open.$inner.'\\right'.$close;
+
+            case 'nary':
+                $properties = $child('naryPr');
+                $operator = $this->officeMathPropertyValue($properties, 'chr', '∑');
+                $symbol = strtr($operator, [
+                    '∑' => '\\sum',
+                    '∏' => '\\prod',
+                    '∫' => '\\int',
+                    '∮' => '\\oint',
+                    '⋃' => '\\bigcup',
+                    '⋂' => '\\bigcap',
+                ]);
+                $sub = $render($child('sub'));
+                $sup = $render($child('sup'));
+                $limits = ($sub !== '' ? '_{'.$sub.'}' : '').($sup !== '' ? '^{'.$sup.'}' : '');
+
+                return $symbol.$limits.' '.$render($child('e'));
+
+            case 'func':
+                return '\\operatorname{'.$render($child('fName')).'} '.$render($child('e'));
+
+            case 'acc':
+                $accent = $this->officeMathPropertyValue($child('accPr'), 'chr', '^');
+                $command = strtr($accent, ['̂' => '\\hat', '̃' => '\\tilde', '̅' => '\\bar', '⃗' => '\\vec']);
+
+                return $command.'{'.$render($child('e')).'}';
+
+            case 'bar':
+                $position = $this->officeMathPropertyValue($child('barPr'), 'pos', 'top');
+
+                return ($position === 'bot' ? '\\underline' : '\\overline').'{'.$render($child('e')).'}';
+
+            case 'limLow':
+                return $render($child('e')).'_{'.$render($child('lim')).'}';
+
+            case 'limUpp':
+                return $render($child('e')).'^{'.$render($child('lim')).'}';
+
+            case 'groupChr':
+                $character = $this->officeMathPropertyValue($child('groupChrPr'), 'chr', '⏞');
+                $command = str_contains($character, '⏟') ? '\\underbrace' : '\\overbrace';
+
+                return $command.'{'.$render($child('e')).'}';
+
+            default:
+                return $content();
+        }
+    }
+
+    protected function officeMathPropertyValue(?DOMElement $properties, string $propertyName, string $default): string
+    {
+        if (! $properties) {
+            return $default;
+        }
+
+        foreach ($properties->childNodes as $property) {
+            if ($property instanceof DOMElement && $property->localName === $propertyName) {
+                return $property->getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/math', 'val') ?: $default;
+            }
+        }
+
+        return $default;
     }
 
     /**
@@ -599,7 +759,7 @@ class CbtDocxImporterService
       <w:r><w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="1E3A8A"/></w:rPr><w:t>SISTEM INFORMASI SEKOLAH - TEMPLATE SOAL UJIAN CBT (.DOCX)</w:t></w:r>
     </w:p>
     <w:p>
-      <w:r><w:rPr><w:i/><w:color w:val="475569"/></w:rPr><w:t>Petunjuk: Tulis nomor soal (1., 2.), opsi (A., B., C., D.), dan kunci jawaban (Kunci: X). Anda dapat menyisipkan gambar langsung di bawah soal (Insert > Picture).</w:t></w:r>
+      <w:r><w:rPr><w:i/><w:color w:val="475569"/></w:rPr><w:t>Petunjuk: Tulis nomor soal (1., 2.), opsi (A., B., C., D.), dan kunci jawaban (Kunci: X). Rumus dari Insert &gt; Equation akan diproses otomatis. Anda juga dapat menyisipkan gambar langsung di bawah soal (Insert &gt; Picture).</w:t></w:r>
     </w:p>
     <w:p/>
 
