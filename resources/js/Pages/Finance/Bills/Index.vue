@@ -28,6 +28,7 @@ const adminMenus = [
     { label: 'Materi & Tugas (LMS)', route: 'academic.learning.index', icon: 'book-open' },
     { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
     { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
+    { label: 'Honor Mengajar', route: 'finance.teaching-payroll.index', icon: 'wallet' },
     { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
     { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },

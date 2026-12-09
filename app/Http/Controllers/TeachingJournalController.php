@@ -415,7 +415,7 @@ class TeachingJournalController extends Controller
         $objectiveIds = $validated['learning_objective_ids'] ?? [];
         $journalData = Arr::except($validated, ['learning_objective_ids']);
 
-        if (empty($journalData['teacher_user_id'])) {
+        if (! $request->user()->hasAnyRole(['admin', 'kepala_sekolah']) || empty($journalData['teacher_user_id'])) {
             $journalData['teacher_user_id'] = $request->user()->id;
         }
 
@@ -437,12 +437,19 @@ class TeachingJournalController extends Controller
     public function update(Request $request, int|string $id): RedirectResponse
     {
         $journal = TeachingJournal::findOrFail($id);
+        abort_unless($request->user()->hasAnyRole(['admin', 'kepala_sekolah']) || (int) $journal->teacher_user_id === $request->user()->id, 403);
         $validated = $this->validateJournalPayload($request);
         $hasObjectivesKey = array_key_exists('learning_objective_ids', $validated);
         $objectiveIds = $validated['learning_objective_ids'] ?? [];
         $journalData = Arr::except($validated, ['learning_objective_ids']);
 
         $journalData['jp_count'] ??= ($journal->jp_count ?: 2);
+        $journalData['teacher_user_id'] ??= $journal->teacher_user_id;
+        if (! $request->user()->hasAnyRole(['admin', 'kepala_sekolah'])) {
+            $journalData['teacher_user_id'] = $journal->teacher_user_id;
+        }
+        $journalData['verified_by_user_id'] = null;
+        $journalData['verified_at'] = null;
 
         DB::transaction(function () use ($journal, $journalData, $hasObjectivesKey, $objectiveIds): void {
             $journal->update($journalData);
@@ -457,9 +464,10 @@ class TeachingJournalController extends Controller
     /**
      * Hapus Catatan Jurnal Mengajar
      */
-    public function destroy(int|string $id): RedirectResponse
+    public function destroy(Request $request, int|string $id): RedirectResponse
     {
         $journal = TeachingJournal::findOrFail($id);
+        abort_unless($request->user()->hasAnyRole(['admin', 'kepala_sekolah']) || (int) $journal->teacher_user_id === $request->user()->id, 403);
         $journal->delete();
 
         return back()->with('status', 'Jurnal mengajar berhasil dihapus!');

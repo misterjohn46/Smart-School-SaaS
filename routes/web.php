@@ -29,6 +29,7 @@ use App\Http\Controllers\StudentViolationController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TeachingJournalController;
+use App\Http\Controllers\TeachingPayrollController;
 use App\Http\Controllers\WalletController;
 use App\Models\Plan;
 use Illuminate\Foundation\Application;
@@ -390,6 +391,10 @@ Route::middleware(['auth', $roleCounseling])->group(function () {
 | Keuangan sekolah - Bendahara, Admin TU, Kepala Sekolah.
 */
 Route::middleware(['auth', $roleFinance])->group(function () {
+    Route::get('/finance/teaching-payroll', [TeachingPayrollController::class, 'index'])->name('finance.teaching-payroll.index');
+    Route::put('/finance/teaching-payroll/rates/{id}', [TeachingPayrollController::class, 'rate'])->name('finance.teaching-payroll.rate');
+    Route::post('/finance/teaching-payroll/lock', [TeachingPayrollController::class, 'lock'])->name('finance.teaching-payroll.lock');
+    Route::post('/finance/teaching-payroll/paid', [TeachingPayrollController::class, 'paid'])->name('finance.teaching-payroll.paid');
     // POS Kasir SPP
     Route::get('/finance/pos-kasir', [FinanceController::class, 'posKasir'])->name('finance.pos');
     Route::get('/finance/search-students', [FinanceController::class, 'searchStudents'])->name('finance.search-students');

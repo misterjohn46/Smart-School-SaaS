@@ -14,6 +14,7 @@ use App\Models\LessonAttendance;
 use App\Models\LessonSchedule;
 use App\Models\Subject;
 use App\Models\TeachingJournal;
+use App\Models\TeacherProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -71,6 +72,47 @@ class TeachingJournalManagementTest extends TestCase
             'type' => 'kejuruan',
             'is_active' => true,
         ]);
+    }
+
+    public function test_verified_teaching_payroll_can_be_locked_and_marked_paid(): void
+    {
+        $profile = TeacherProfile::create([
+            'user_id' => $this->teacher->id,
+            'full_name' => $this->teacher->name,
+            'gender' => 'L',
+        ]);
+        $journal = TeachingJournal::create([
+            'academic_year_id' => $this->academicYear->id,
+            'classroom_id' => $this->classroom->id,
+            'subject_id' => $this->subject->id,
+            'teacher_user_id' => $this->teacher->id,
+            'date' => '2026-11-10',
+            'jp_count' => 3,
+            'topic_title' => 'HTML',
+            'learning_activity' => 'Praktik HTML',
+        ]);
+        $month = ['month' => '2026-11'];
+        $index = route('finance.teaching-payroll.index', $month);
+        $rate = route('finance.teaching-payroll.rate', $profile->id);
+        $lock = route('finance.teaching-payroll.lock');
+        $paid = route('finance.teaching-payroll.paid');
+
+        $this->actingAs($this->teacher)->get($index)->assertForbidden();
+        $this->actingAs($this->admin)->put($rate, ['rate' => 40000])->assertRedirect();
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('review.total', 0)->has('review.issues', 1));
+        $this->post(route('academic.journals.verify', $journal->id))->assertRedirect();
+
+        $response = $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('review.total', 120000)->has('review.issues', 0));
+        $payload = $month + ['fingerprint' => $response->viewData('page')['props']['fingerprint']];
+        $this->post($paid, $month)->assertSessionHasErrors('period');
+        $this->post($lock, $payload)->assertSessionDoesntHaveErrors();
+        $this->post($lock, $payload)->assertSessionHasErrors('period');
+        $this->put($rate, ['rate' => 50000])->assertRedirect();
+        $this->post($paid, $month)->assertSessionDoesntHaveErrors();
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('review.total', 120000)->where('locked', true)->has('paidAt'));
     }
 
     public function test_teacher_can_view_teaching_journals_index_with_props(): void
