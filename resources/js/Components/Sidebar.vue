@@ -101,6 +101,14 @@ const effectiveSectionTitle = computed(() => {
     return props.sectionTitle || 'Operasional Sekolah';
 });
 
+const visibleMenus = computed(() => {
+    const firstMenu = effectiveMenus.value[0];
+
+    return firstMenu?.isHeader && firstMenu.label === effectiveSectionTitle.value
+        ? effectiveMenus.value.slice(1)
+        : effectiveMenus.value;
+});
+
 const isActive = (menu) => {
     if (menu.route && typeof route === 'function') {
         try {
@@ -184,7 +192,7 @@ const iconPaths = {
             </div>
 
             <ul class="space-y-1">
-                <li v-for="(menu, idx) in effectiveMenus" :key="idx">
+                <li v-for="(menu, idx) in visibleMenus" :key="idx">
                     <!-- Header Seksi Kategori -->
                     <div
                         v-if="menu.isHeader"
