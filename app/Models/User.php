@@ -20,6 +20,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
+ * @property string|null $tenant_id
  * @property string $name
  * @property string|null $username
  * @property string|null $nisn

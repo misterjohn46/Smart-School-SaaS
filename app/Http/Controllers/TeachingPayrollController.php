@@ -99,6 +99,7 @@ class TeachingPayrollController extends Controller
         return $this->tenantId($request) ?? '';
     }
 
+    /** @return Builder<TeacherProfile> */
     private function teachers(Request $request): Builder
     {
         return TeacherProfile::where('tenant_id', $this->tenantId($request));
