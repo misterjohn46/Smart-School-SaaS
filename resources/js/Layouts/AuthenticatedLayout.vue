@@ -20,7 +20,13 @@ const page = usePage();
 const isTeacher = computed(() => {
     const user = page.props.auth?.user;
     if (!user) return false;
-    return !!(user.isTeacher || user.roles?.includes('guru') || page.props.isTeacher);
+    const roles = user.roles || [];
+    const isSchoolAdmin = roles.some((r) => [
+        'admin', 'super_admin', 'operator', 'kepala_sekolah', 'bendahara', 'staff',
+    ].includes(r));
+    if (isSchoolAdmin) return false;
+
+    return !!(user.isTeacher || roles.includes('guru') || page.props.isTeacher);
 });
 
 const resolvedMenus = computed(() => {
@@ -58,7 +64,7 @@ const resolvedSectionTitle = computed(() => {
             </header>
 
             <!-- Page Content -->
-            <main class="flex-1 pt-14 lg:pt-0">
+            <main :class="['flex-1 pt-14 lg:pt-0 print:pt-0 print:pb-0', isTeacher ? 'pb-20 lg:pb-0' : '']">
                 <slot />
             </main>
         </div>

@@ -141,9 +141,9 @@ onUnmounted(() => {
     <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <Sidebar v-if="!$page.props.auth?.user?.isStudent" sectionTitle="Operasional Sekolah" />
 
-        <div :class="['flex-1 flex flex-col min-w-0', !$page.props.auth?.user?.isStudent ? 'lg:pl-64' : '']">
+        <div :class="['flex-1 flex flex-col min-w-0', !$page.props.auth?.user?.isStudent ? 'lg:pl-64 pt-14 lg:pt-0' : '', $page.props.auth?.user?.isTeacher ? 'pb-20 lg:pb-0' : '']">
             <!-- Top Header Bar -->
-            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+            <header :class="['h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky z-20 lg:z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm', !$page.props.auth?.user?.isStudent ? 'top-14 lg:top-0' : 'top-0']">
                 <div class="flex items-center gap-3 min-w-0">
                     <Link
                         v-if="$page.props.auth?.user?.isStudent"

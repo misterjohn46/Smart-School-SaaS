@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { adminMenus as adminDefaultMenus, teacherMenus } from '@/config/menus';
+import TeacherMobileBottomNav from '@/Components/TeacherMobileBottomNav.vue';
 
 // ============================================================
 // Props: daftar menu dari parent (bisa dikustomisasi per halaman)
@@ -76,6 +77,11 @@ const isActive = (menu) => {
     }
     return false;
 };
+
+const activeMenuLabel = computed(() => {
+    const active = visibleMenus.value.find((menu) => !menu.isHeader && isActive(menu));
+    return active?.label || 'Portal Guru';
+});
 
 // ============================================================
 // Ikon SVG Profesional
@@ -276,11 +282,23 @@ const iconPaths = {
 
     <!-- ===== MOBILE HEADER BAR ===== -->
     <header
-        class="fixed top-0 left-0 right-0 z-30 flex h-14 items-center justify-between border-b border-[#162c52] bg-[#0d1f3c] px-4 lg:hidden shadow-sm"
+        :class="[
+            'print:hidden no-print fixed top-0 left-0 right-0 z-30 flex h-14 items-center justify-between border-b px-4 lg:hidden shadow-sm',
+            isTeacher
+                ? 'border-slate-200 bg-white/95 text-slate-900 backdrop-blur'
+                : 'border-[#162c52] bg-[#0d1f3c] text-white',
+        ]"
     >
         <button
+            type="button"
+            aria-label="Buka menu navigasi"
             @click="mobileOpen = !mobileOpen"
-            class="inline-flex items-center justify-center rounded-lg p-2 text-[#c8d7ec] transition hover:bg-[#13294d] hover:text-white"
+            :class="[
+                'inline-flex items-center justify-center rounded-lg p-2 transition',
+                isTeacher
+                    ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    : 'text-[#c8d7ec] hover:bg-[#13294d] hover:text-white',
+            ]"
         >
             <svg v-if="!mobileOpen" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -290,8 +308,25 @@ const iconPaths = {
             </svg>
         </button>
 
-        <span class="text-sm font-bold text-white">SIAKAD & LMS Terpadu</span>
+        <span :class="['truncate px-2 text-sm font-bold', isTeacher ? 'text-slate-900' : 'text-white']">
+            {{ isTeacher ? activeMenuLabel : 'SIAKAD & LMS Terpadu' }}
+        </span>
 
-        <div class="w-8"></div>
+        <Link
+            v-if="isTeacher && $page.props.auth?.user"
+            :href="route('profile.edit')"
+            aria-label="Pengaturan profil"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700"
+        >
+            {{ $page.props.auth.user.name.slice(0, 1).toUpperCase() }}
+        </Link>
+        <div v-else class="w-8"></div>
     </header>
+
+    <TeacherMobileBottomNav
+        v-if="isTeacher"
+        :menu-open="mobileOpen"
+        :has-drawer="true"
+        @toggle-menu="mobileOpen = !mobileOpen"
+    />
 </template>

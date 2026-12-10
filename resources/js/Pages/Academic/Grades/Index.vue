@@ -140,9 +140,9 @@ const printGrades = () => {
         </div>
 
         <!-- Konten Utama -->
-        <div class="flex-1 lg:pl-64 flex flex-col min-w-0 print:pl-0">
+        <div :class="['flex-1 lg:pl-64 flex flex-col min-w-0 pt-14 lg:pt-0 print:pl-0 print:pt-0', $page.props.auth?.user?.isTeacher ? 'pb-20 lg:pb-0 print:pb-0' : '']">
             <!-- Header Atas (Sembunyi saat print) -->
-            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm print:hidden">
+            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-14 lg:top-0 z-20 lg:z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm print:hidden">
                 <div class="flex items-center gap-3">
                     <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

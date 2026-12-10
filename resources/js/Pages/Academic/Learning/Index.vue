@@ -302,9 +302,9 @@ const deleteAnnouncement = (ann) => {
     <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <Sidebar v-if="canManage" sectionTitle="Operasional Sekolah" />
 
-        <div :class="['flex-1 flex flex-col min-w-0', canManage ? 'lg:pl-64' : '']">
+        <div :class="['flex-1 flex flex-col min-w-0', canManage ? 'lg:pl-64 pt-14 lg:pt-0' : '', $page.props.auth?.user?.isTeacher ? 'pb-20 lg:pb-0' : '']">
             <!-- Header Bar -->
-            <header class="h-16 border-b border-slate-200 bg-white sticky top-0 z-30 px-6 flex items-center justify-between gap-4 shadow-sm">
+            <header :class="['h-16 border-b border-slate-200 bg-white sticky z-20 lg:z-30 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm', canManage ? 'top-14 lg:top-0' : 'top-0']">
                 <div class="flex items-center gap-3">
                     <Link
                         v-if="!canManage"

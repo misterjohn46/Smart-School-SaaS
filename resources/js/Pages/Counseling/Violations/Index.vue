@@ -328,9 +328,9 @@ const todayFormatted = computed(() =>
     <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <Sidebar class="no-print" :sectionTitle="canManageCounseling ? 'Operasional Sekolah' : 'Navigasi Guru'" />
 
-        <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+        <div :class="['flex-1 lg:pl-64 flex flex-col min-w-0 pt-14 lg:pt-0 print:pt-0', $page.props.auth?.user?.isTeacher ? 'pb-20 lg:pb-0 print:pb-0' : '']">
             <!-- Header Atas -->
-            <header class="no-print h-16 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm">
+            <header class="no-print h-16 border-b border-slate-200 bg-white sticky top-14 lg:top-0 z-20 lg:z-30 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm">
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shrink-0">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

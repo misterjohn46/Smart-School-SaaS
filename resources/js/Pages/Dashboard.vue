@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import TeacherMobileBottomNav from '@/Components/TeacherMobileBottomNav.vue';
 import { teacherMenus } from '@/config/menus';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
@@ -107,22 +108,11 @@ const mobileIcons = {
             </section>
         </main>
 
-        <nav aria-label="Navigasi cepat guru" class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-sm backdrop-blur">
-            <div class="mx-auto grid max-w-xl grid-cols-4">
-                <Link v-for="menu in mobileMenus" :key="menu.route" :href="route(menu.route)"
-                    :aria-current="menu.route === 'dashboard' ? 'page' : undefined"
-                    class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold focus-visible:outline-indigo-600"
-                    :class="menu.route === 'dashboard' ? 'text-indigo-700' : 'text-slate-600 hover:text-indigo-700'">
-                    <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path :d="mobileIcons[menu.icon]" />
-                    </svg>
-                    {{ menu.mobileLabel }}
-                </Link>
-            </div>
-        </nav>
+        <TeacherMobileBottomNav />
     </div>
 
-    <AuthenticatedLayout class="hidden lg:flex">
+    <div class="hidden lg:block">
+        <AuthenticatedLayout>
         <!-- Main Content -->
         <div class="space-y-6 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:p-8">
             <!-- 1. Hero Welcome Banner -->
@@ -394,4 +384,5 @@ const mobileIcons = {
             </div>
         </div>
     </AuthenticatedLayout>
+    </div>
 </template>
