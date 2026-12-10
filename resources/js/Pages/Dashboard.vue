@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { teacherMenus } from '@/config/menus';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
@@ -13,6 +14,13 @@ const props = defineProps({
 });
 
 const selectedTab = ref('schedule');
+const mobileMenus = teacherMenus.filter((menu) => menu.mobileLabel);
+const mobileIcons = {
+    home: 'M3 10l9-7 9 7v10H3V10zm6 10v-7h6v7',
+    calendar: 'M8 3v4m8-4v4M4 10h16M4 5h16v15H4z',
+    clipboard: 'M9 5H5v16h14V5h-4M9 3h6v4H9zm0 11 2 2 4-4',
+    document: 'M6 3h9l4 4v14H6zm8 0v5h5M9 12h7m-7 4h7',
+};
 </script>
 
 <template>
@@ -20,12 +28,12 @@ const selectedTab = ref('schedule');
 
     <AuthenticatedLayout>
         <!-- Main Content -->
-        <div class="p-4 sm:p-6 lg:p-8 space-y-6">
+        <div class="space-y-6 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 lg:p-8">
             <!-- 1. Hero Welcome Banner -->
-            <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-700 via-indigo-900 to-slate-900 p-6 shadow-xl text-white">
+            <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-700 via-indigo-900 to-slate-900 p-4 shadow-xl text-white sm:p-6">
                 <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div>
-                        <div class="flex items-center gap-2 mb-2">
+                        <div class="mb-2 flex flex-wrap items-center gap-2">
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
                                 👨‍🏫 {{ user.role_label }}
                             </span>
@@ -69,9 +77,9 @@ const selectedTab = ref('schedule');
             </div>
 
             <!-- 2. Ringkasan Statistik Utama -->
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
                 <!-- Stat 1: Jam Mengajar Hari Ini -->
-                <div class="rounded-2xl bg-white p-5 shadow-sm border border-gray-200/80 dark:bg-gray-800 dark:border-gray-700/80">
+                <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 dark:bg-gray-800 dark:border-gray-700/80">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Jam Mengajar Hari Ini</span>
                         <span class="p-2 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300">
@@ -90,7 +98,7 @@ const selectedTab = ref('schedule');
                 </div>
 
                 <!-- Stat 2: Kelas Binaan Wali Kelas -->
-                <div class="rounded-2xl bg-white p-5 shadow-sm border border-gray-200/80 dark:bg-gray-800 dark:border-gray-700/80">
+                <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 dark:bg-gray-800 dark:border-gray-700/80">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Kelas Binaan (Wali)</span>
                         <span class="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-300">
@@ -109,7 +117,7 @@ const selectedTab = ref('schedule');
                 </div>
 
                 <!-- Stat 3: Rata-Rata Kehadiran Siswa -->
-                <div class="rounded-2xl bg-white p-5 shadow-sm border border-gray-200/80 dark:bg-gray-800 dark:border-gray-700/80">
+                <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 dark:bg-gray-800 dark:border-gray-700/80">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Presensi Siswa Hari Ini</span>
                         <span class="p-2 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300">
@@ -127,7 +135,7 @@ const selectedTab = ref('schedule');
                 </div>
 
                 <!-- Stat 4: Tugas Masuk Perlu Dinilai -->
-                <div class="rounded-2xl bg-white p-5 shadow-sm border border-gray-200/80 dark:bg-gray-800 dark:border-gray-700/80">
+                <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 dark:bg-gray-800 dark:border-gray-700/80">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Tugas Perlu Dinilai</span>
                         <span class="p-2 rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300">
@@ -289,5 +297,18 @@ const selectedTab = ref('schedule');
                 </div>
             </div>
         </div>
+        <nav aria-label="Navigasi cepat guru" class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-sm backdrop-blur lg:hidden">
+            <div class="mx-auto grid max-w-md grid-cols-4">
+                <Link v-for="menu in mobileMenus" :key="menu.route" :href="route(menu.route)"
+                    :aria-current="route().current(menu.route) ? 'page' : undefined"
+                    class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold focus-visible:outline-indigo-600"
+                    :class="route().current(menu.route) ? 'text-indigo-700' : 'text-slate-600 hover:text-indigo-700'">
+                    <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <path :d="mobileIcons[menu.icon]" />
+                    </svg>
+                    {{ menu.mobileLabel }}
+                </Link>
+            </div>
+        </nav>
     </AuthenticatedLayout>
 </template>

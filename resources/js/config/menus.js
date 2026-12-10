@@ -1,8 +1,8 @@
 export const teacherMenus = [
-    { label: 'Dashboard Guru', route: 'dashboard', icon: 'home' },
-    { label: 'Jadwal Mengajar', route: 'academic.schedules', icon: 'calendar' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document' },
+    { label: 'Dashboard Guru', route: 'dashboard', icon: 'home', mobileLabel: 'Beranda' },
+    { label: 'Jadwal Mengajar', route: 'academic.schedules', icon: 'calendar', mobileLabel: 'Jadwal' },
+    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard', mobileLabel: 'Presensi' },
+    { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document', mobileLabel: 'Jurnal' },
     { label: 'Materi & LMS', route: 'academic.learning.index', icon: 'book-open' },
     { label: 'Penilaian Siswa', route: 'academic.grades.index', icon: 'chart' },
     { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
