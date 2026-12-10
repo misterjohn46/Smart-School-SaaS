@@ -147,10 +147,10 @@ const printTimetable = () => {
     <Head :title="currentViewMode === 'my_schedule' ? 'Jadwal Mengajar Saya - SIAKAD' : 'Jadwal Pelajaran Rombel - SIAKAD'" />
 
     <AuthenticatedLayout :section-title="canManage ? 'Operasional Sekolah' : 'Navigasi Guru'">
-        <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto print:p-0">
+        <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full min-w-0 mx-auto print:p-0">
 
             <!-- 1. Header & Mode Switcher -->
-            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 shadow-2xl p-6 sm:p-8 text-white print:hidden">
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 shadow-2xl p-4 sm:p-8 text-white print:hidden">
                 <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                     <div>
                         <div class="flex flex-wrap items-center gap-2 mb-2">
@@ -201,26 +201,26 @@ const printTimetable = () => {
 
                 <!-- View Mode Tabs Switcher -->
                 <div class="mt-6 pt-5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4">
-                    <div class="inline-flex p-1 rounded-2xl bg-slate-950/80 border border-slate-800">
+                    <div class="grid grid-cols-2 w-full sm:w-auto sm:inline-flex p-1 rounded-2xl bg-slate-950/80 border border-slate-800">
                         <button
                             @click="switchViewMode('my_schedule')"
                             :class="currentViewMode === 'my_schedule' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
-                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition"
+                            class="inline-flex items-center justify-center text-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition"
                         >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                             </svg>
-                            Jadwal Mengajar Saya
+                            <span>Jadwal Mengajar Saya</span>
                         </button>
                         <button
                             @click="switchViewMode('classroom')"
                             :class="currentViewMode === 'classroom' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'"
-                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition"
+                            class="inline-flex items-center justify-center text-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition"
                         >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                             </svg>
-                            Jadwal Per Rombel / Kelas
+                            <span>Jadwal Per Rombel / Kelas</span>
                         </button>
                     </div>
 
@@ -237,14 +237,14 @@ const printTimetable = () => {
                 v-if="currentViewMode === 'classroom'"
                 class="rounded-2xl bg-white dark:bg-slate-800 border border-gray-200/80 dark:border-slate-700/80 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 print:hidden"
             >
-                <div class="flex items-center gap-3">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 min-w-0">
                     <label class="text-xs font-bold text-gray-700 dark:text-gray-300 whitespace-nowrap">
                         Pilih Rombel / Kelas:
                     </label>
                     <select
                         :value="selectedClassroomId"
                         @change="onClassChange"
-                        class="rounded-xl border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-gray-900 dark:text-white text-xs font-bold focus:ring-indigo-500 focus:border-indigo-500 py-2 px-3 shadow-sm"
+                        class="w-full sm:w-auto max-w-full rounded-xl border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-gray-900 dark:text-white text-xs font-bold focus:ring-indigo-500 focus:border-indigo-500 py-2 px-3 shadow-sm"
                     >
                         <option v-for="cls in classrooms" :key="cls.id" :value="cls.id">
                             Kelas {{ cls.name }} ({{ cls.department }})
@@ -279,9 +279,9 @@ const printTimetable = () => {
                 v-else
                 class="rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-indigo-950 dark:text-indigo-200 print:hidden"
             >
-                <div class="flex items-center gap-3">
-                    <span class="p-2 rounded-xl bg-indigo-600 text-white font-black text-xs">👨‍🏫</span>
-                    <div>
+                <div class="flex items-start sm:items-center gap-3 min-w-0">
+                    <span class="p-2 rounded-xl bg-indigo-600 text-white font-black text-xs shrink-0">👨‍🏫</span>
+                    <div class="min-w-0 flex-1">
                         <h4 class="text-xs font-bold text-slate-900 dark:text-white">Alokasi Jam Mengajar Pribadi</h4>
                         <p class="text-[11px] text-slate-600 dark:text-slate-300">
                             Menampilkan seluruh jam mengajar Anda di berbagai kelas. Untuk melihat jadwal mata pelajaran lain di kelas binaan, pilih tab <strong>"Jadwal Per Rombel / Kelas"</strong> di atas.

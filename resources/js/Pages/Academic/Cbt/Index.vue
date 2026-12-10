@@ -315,7 +315,7 @@ const copyToClipboard = (text) => {
                         Sistem ujian berbasis komputer, pembuatan butir soal interaktif, token ujian dinamis, dan integrasi nilai ke E-Rapor.
                     </p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <button
                         @click="openCreateBankModal"
                         class="px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 transition-colors shadow-xs"
@@ -332,7 +332,7 @@ const copyToClipboard = (text) => {
             </div>
         </template>
 
-        <div class="space-y-6">
+        <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full min-w-0 mx-auto">
             <!-- Flash Messages -->
             <div v-if="$page.props.flash?.success" class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm flex items-center gap-2">
                 <span>✓</span> {{ $page.props.flash.success }}
@@ -376,11 +376,11 @@ const copyToClipboard = (text) => {
             </div>
 
             <!-- Tab Navigation -->
-            <div class="flex border-b border-slate-200">
+            <div class="flex overflow-x-auto border-b border-slate-200">
                 <button
                     @click="activeTab = 'exams'"
                     :class="[
-                        'px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
+                        'shrink-0 whitespace-nowrap px-4 sm:px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
                         activeTab === 'exams'
                             ? 'border-indigo-600 text-indigo-600 bg-indigo-50/40 rounded-t-xl'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -391,7 +391,7 @@ const copyToClipboard = (text) => {
                 <button
                     @click="activeTab = 'banks'"
                     :class="[
-                        'px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
+                        'shrink-0 whitespace-nowrap px-4 sm:px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
                         activeTab === 'banks'
                             ? 'border-indigo-600 text-indigo-600 bg-indigo-50/40 rounded-t-xl'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -402,7 +402,7 @@ const copyToClipboard = (text) => {
                 <button
                     @click="activeTab = 'submissions'"
                     :class="[
-                        'px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
+                        'shrink-0 whitespace-nowrap px-4 sm:px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
                         activeTab === 'submissions'
                             ? 'border-indigo-600 text-indigo-600 bg-indigo-50/40 rounded-t-xl'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -527,7 +527,7 @@ const copyToClipboard = (text) => {
             <div v-if="activeTab === 'banks'" class="space-y-6">
                 <!-- Filter Bar -->
                 <div class="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span class="text-xs font-bold text-slate-600">Filter Mata Pelajaran:</span>
                         <select
                             v-model="selectedBankFilter"
@@ -554,7 +554,7 @@ const copyToClipboard = (text) => {
                     >
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                             <div>
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800">
                                         {{ bank.subject?.name }}
                                     </span>
@@ -665,7 +665,7 @@ const copyToClipboard = (text) => {
             <!-- TAB 3: Hasil & Nilai Siswa -->
             <div v-if="activeTab === 'submissions'" class="space-y-4">
                 <div class="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span class="text-xs font-bold text-slate-600">Filter Sesi Ujian:</span>
                         <select
                             v-model="selectedExamFilter"

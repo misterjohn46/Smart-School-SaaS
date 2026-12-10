@@ -142,7 +142,7 @@ const selectedYearName = computed(() => {
                         Rekapitulasi nilai kelas, pemeringkatan ranking paralel, cetak buku rapor resmi, dan catatan wali kelas.
                     </p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <button
                         @click="printDocument"
                         class="px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 transition-colors shadow-xs flex items-center gap-1.5"
@@ -159,7 +159,7 @@ const selectedYearName = computed(() => {
             </div>
         </template>
 
-        <div class="space-y-6">
+        <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full min-w-0 mx-auto">
             <!-- Flash Message -->
             <div v-if="$page.props.flash?.success" class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-sm flex items-center gap-2">
                 <span>✓</span> {{ $page.props.flash.success }}
@@ -167,16 +167,16 @@ const selectedYearName = computed(() => {
 
             <!-- Filter Controls Bar -->
             <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-                <div class="flex flex-wrap items-center gap-4">
+                <div class="flex flex-wrap items-center gap-4 min-w-0">
                     <!-- Pilih Tahun Ajaran -->
-                    <div>
+                    <div class="w-full sm:w-auto min-w-0">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                             Tahun Ajaran & Semester
                         </label>
                         <select
                             v-model="currentYearId"
                             @change="applyFilter"
-                            class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+                            class="w-full sm:w-auto max-w-full px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
                         >
                             <option v-for="yr in academicYears" :key="yr.id" :value="yr.id">
                                 {{ yr.name }} - {{ yr.semester }} {{ yr.is_active ? '● (Aktif)' : '' }}
@@ -185,14 +185,14 @@ const selectedYearName = computed(() => {
                     </div>
 
                     <!-- Pilih Rombel Kelas -->
-                    <div>
+                    <div class="w-full sm:w-auto min-w-0">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                             Rombongan Belajar (Kelas)
                         </label>
                         <select
                             v-model="currentClassroomId"
                             @change="applyFilter"
-                            class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+                            class="w-full sm:w-auto max-w-full px-3 py-1.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
                         >
                             <option v-for="cls in classrooms" :key="cls.id" :value="cls.id">
                                 {{ cls.name }}
@@ -202,7 +202,7 @@ const selectedYearName = computed(() => {
                 </div>
 
                 <!-- KPI Kelas Quick Indicator -->
-                <div class="flex items-center gap-4 text-xs">
+                <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 sm:gap-4 text-xs">
                     <div class="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
                         <span class="text-slate-400 block text-[10px]">Total Siswa</span>
                         <span class="font-bold text-slate-800">{{ stats.total_students }} Siswa</span>
@@ -219,11 +219,11 @@ const selectedYearName = computed(() => {
             </div>
 
             <!-- Tab Navigation -->
-            <div class="flex border-b border-slate-200">
+            <div class="flex overflow-x-auto border-b border-slate-200">
                 <button
                     @click="activeTab = 'ledger'"
                     :class="[
-                        'px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
+                        'shrink-0 whitespace-nowrap px-4 sm:px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
                         activeTab === 'ledger'
                             ? 'border-indigo-600 text-indigo-600 bg-indigo-50/40 rounded-t-xl'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -234,7 +234,7 @@ const selectedYearName = computed(() => {
                 <button
                     @click="activeTab = 'students'"
                     :class="[
-                        'px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
+                        'shrink-0 whitespace-nowrap px-4 sm:px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',
                         activeTab === 'students'
                             ? 'border-indigo-600 text-indigo-600 bg-indigo-50/40 rounded-t-xl'
                             : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -247,7 +247,7 @@ const selectedYearName = computed(() => {
             <!-- TAB 1: Matriks Leger Nilai Kelas (Spreadsheet Matrix) -->
             <div v-if="activeTab === 'ledger'" class="space-y-4">
                 <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-                    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                    <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                         <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
                             <span>📋</span> Leger Nilai Rombel: {{ selectedClassroom?.name || 'Pilih Kelas' }}
                         </h4>
@@ -577,7 +577,7 @@ const selectedYearName = computed(() => {
                     <h3 class="font-bold text-slate-800 text-base">
                         {{ printMode === 'batch' ? 'Pratinjau Cetak Massal Rapor 1 Kelas' : `Pratinjau Rapor: ${previewStudent?.name}` }}
                     </h3>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button
                             @click="printDocument"
                             class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-1.5"

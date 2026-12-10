@@ -337,9 +337,9 @@ const submitUploadAttachment = () => {
     <Head :title="`Ruang Rapat - ${meeting.title}`" />
 
     <AuthenticatedLayout section-title="Operasional Sekolah">
-        <div class="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
+        <div class="p-4 sm:p-8 max-w-7xl w-full min-w-0 mx-auto space-y-6">
             <!-- Back & Breadcrumb -->
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <Link
                     :href="route('academic.meetings.index')"
                     class="text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors flex items-center gap-1.5"

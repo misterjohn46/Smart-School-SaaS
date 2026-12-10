@@ -304,8 +304,8 @@ const deleteAnnouncement = (ann) => {
 
         <div :class="['flex-1 flex flex-col min-w-0', canManage ? 'lg:pl-64 pt-14 lg:pt-0' : '', $page.props.auth?.user?.isTeacher ? 'pb-20 lg:pb-0' : '']">
             <!-- Header Bar -->
-            <header :class="['h-16 border-b border-slate-200 bg-white sticky z-20 lg:z-30 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm', canManage ? 'top-14 lg:top-0' : 'top-0']">
-                <div class="flex items-center gap-3">
+            <header :class="['h-auto min-h-16 py-2.5 border-b border-slate-200 bg-white sticky z-20 lg:z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-sm', canManage ? 'top-14 lg:top-0' : 'top-0']">
+                <div class="flex items-center gap-3 min-w-0">
                     <Link
                         v-if="!canManage"
                         :href="route('portal.student')"
@@ -415,7 +415,7 @@ const deleteAnnouncement = (ann) => {
                 <div v-if="activeTab === 'materials'" class="space-y-5">
                     <!-- Filter Bar -->
                     <div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center gap-3 shadow-sm">
-                        <div class="relative flex-1 min-w-[200px]">
+                        <div class="relative flex-1 w-full sm:min-w-[200px]">
                             <input
                                 v-model="search"
                                 type="text"

@@ -330,7 +330,7 @@ const todayFormatted = computed(() =>
 
         <div :class="['flex-1 lg:pl-64 flex flex-col min-w-0 pt-14 lg:pt-0 print:pt-0', $page.props.auth?.user?.isTeacher ? 'pb-20 lg:pb-0 print:pb-0' : '']">
             <!-- Header Atas -->
-            <header class="no-print h-16 border-b border-slate-200 bg-white sticky top-14 lg:top-0 z-20 lg:z-30 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm">
+            <header class="no-print h-auto min-h-16 py-2.5 border-b border-slate-200 bg-white sticky top-14 lg:top-0 z-20 lg:z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-sm">
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shrink-0">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -372,7 +372,7 @@ const todayFormatted = computed(() =>
             </header>
 
             <!-- Konten Utama -->
-            <main class="no-print flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+            <main class="no-print flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full min-w-0 mx-auto">
                 <!-- Flash Alert -->
                 <div
                     v-if="$page.props.flash?.status"

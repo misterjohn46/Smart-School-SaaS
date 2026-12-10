@@ -158,10 +158,10 @@ const printJournal = () => {
     <Head title="Presensi Kelas & Absensi Siswa - SIAKAD" />
 
     <AuthenticatedLayout section-title="Presensi Kelas">
-        <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto print:p-0 print:m-0 print:max-w-none">
+        <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl w-full min-w-0 mx-auto print:p-0 print:m-0 print:max-w-none">
             
             <!-- 1. Executive Top Hero Header -->
-            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 shadow-2xl p-6 sm:p-8 text-white print:hidden">
+            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 shadow-2xl p-4 sm:p-8 text-white print:hidden">
                 <div class="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none"></div>
                 <div class="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
 
@@ -181,7 +181,7 @@ const printJournal = () => {
                             </span>
                         </div>
 
-                        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white flex items-center gap-3">
+                        <h1 class="text-xl sm:text-3xl font-black tracking-tight text-white flex flex-wrap items-center gap-2 sm:gap-3">
                             Presensi Siswa per Kelas & Mapel
                             <span v-if="selectedClassroom" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 font-normal">
                                 {{ selectedClassroom.name }}
@@ -254,10 +254,10 @@ const printJournal = () => {
             </div>
 
             <!-- 2. Controls & Selectors Card (Class, Date, Lesson Schedule) -->
-            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-gray-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-sm print:hidden">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="rounded-3xl bg-white dark:bg-slate-900 border border-gray-200/80 dark:border-slate-800 p-4 sm:p-6 shadow-sm print:hidden">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 min-w-0">
                     <!-- Selector 1: Rombel Kelas -->
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
                             Pilih Rombongan Belajar (Kelas)
                         </label>
@@ -275,7 +275,7 @@ const printJournal = () => {
                     </div>
 
                     <!-- Selector 2: Tanggal Presensi -->
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
                             Tanggal Presensi
                         </label>
@@ -288,7 +288,7 @@ const printJournal = () => {
                     </div>
 
                     <!-- Selector 3: Jam Pelajaran / Mapel -->
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
                             Sesi Mapel / Jam Pelajaran
                         </label>
@@ -382,7 +382,7 @@ const printJournal = () => {
 
                 <!-- Search & Status Filter Chips -->
                 <div class="flex flex-wrap items-center gap-2">
-                    <div class="relative min-w-[200px]">
+                    <div class="relative w-full sm:w-auto sm:min-w-[200px]">
                         <input
                             type="text"
                             v-model="searchQuery"

@@ -217,7 +217,7 @@ const reviewLeave = (leaveItem, decision) => {
 
                     <!-- Filter Bar -->
                     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center gap-3">
-                        <div class="relative flex-1 min-w-[220px]">
+                        <div class="relative flex-1 w-full sm:min-w-[220px]">
                             <input
                                 v-model="search"
                                 type="text"

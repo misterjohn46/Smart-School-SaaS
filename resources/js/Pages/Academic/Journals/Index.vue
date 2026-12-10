@@ -662,20 +662,20 @@ const getKktpBadge = (status) => {
         <!-- Konten Utama -->
         <div :class="['flex-1 lg:pl-64 flex flex-col min-w-0 pt-14 lg:pt-0 print:pt-0', $page.props.auth?.user?.isTeacher ? 'pb-20 lg:pb-0 print:pb-0' : '']">
             <!-- Header Atas (Hidden saat Print) -->
-            <header class="no-print h-16 border-b border-slate-200 bg-white sticky top-14 lg:top-0 z-20 lg:z-30 px-4 sm:px-6 flex items-center justify-between gap-4 shadow-sm">
-                <div class="flex items-center gap-3">
-                    <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
+            <header class="no-print h-auto min-h-16 py-2.5 border-b border-slate-200 bg-white sticky top-14 lg:top-0 z-20 lg:z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                     </div>
-                    <div>
-                        <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight">Jurnal Mengajar & Kurikulum (CP / TP / ATP)</h1>
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight truncate">Jurnal Mengajar & Kurikulum (CP / TP / ATP)</h1>
                         <p class="text-xs text-slate-500 hidden sm:block">Dokumentasi KBM harian terhubung Alur Tujuan Pembelajaran, asesmen KKTP, & supervisi akademik</p>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                         v-if="activeTab === 'journals'"
                         @click="printJournalSheet"

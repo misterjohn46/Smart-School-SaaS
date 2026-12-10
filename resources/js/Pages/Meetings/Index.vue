@@ -111,7 +111,7 @@ const meetingTypeLabels = {
     <Head title="Manajemen Rapat, Notulen & BAP Digital" />
 
     <AuthenticatedLayout section-title="Operasional Sekolah">
-        <div class="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
+        <div class="p-4 sm:p-8 max-w-7xl w-full min-w-0 mx-auto space-y-6 sm:space-y-8">
             <!-- Header Section -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
@@ -153,16 +153,16 @@ const meetingTypeLabels = {
 
             <!-- Filter Bar -->
             <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-2 flex-1">
+                <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                     <input
                         v-model="search"
                         @keyup.enter="applyFilter"
                         type="text"
                         placeholder="Cari Judul / Tempat / Agenda / No. BAP..."
-                        class="px-3.5 py-1.5 border border-slate-300 rounded-xl text-xs w-64 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+                        class="px-3.5 py-1.5 border border-slate-300 rounded-xl text-xs w-full sm:w-64 focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
                     />
 
-                    <select v-model="selectedType" @change="applyFilter" class="px-3 py-1.5 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
+                    <select v-model="selectedType" @change="applyFilter" class="w-full sm:w-auto px-3 py-1.5 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-hidden">
                         <option value="all">Semua Jenis Rapat</option>
                         <option value="dewan_guru">Rapat Dewan Guru</option>
                         <option value="pleno">Rapat Pleno</option>

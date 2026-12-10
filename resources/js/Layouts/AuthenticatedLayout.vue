@@ -52,19 +52,19 @@ const resolvedSectionTitle = computed(() => {
         <Sidebar :menus="resolvedMenus" :section-title="resolvedSectionTitle" />
 
         <!-- MAIN CONTENT AREA -->
-        <div class="flex flex-1 flex-col lg:pl-64">
-            <!-- Page Heading (desktop) -->
+        <div class="flex min-w-0 flex-1 flex-col lg:pl-64">
+            <!-- Page Heading -->
             <header
                 v-if="$slots.header"
-                class="hidden border-b border-slate-200 bg-white shadow-sm lg:block"
+                class="border-b border-slate-200 bg-white shadow-sm print:hidden"
             >
-                <div class="px-4 py-6 sm:px-6 lg:px-8">
+                <div class="px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
                     <slot name="header" />
                 </div>
             </header>
 
             <!-- Page Content -->
-            <main :class="['flex-1 pt-14 lg:pt-0 print:pt-0 print:pb-0', isTeacher ? 'pb-20 lg:pb-0' : '']">
+            <main :class="['min-w-0 flex-1 pt-14 lg:pt-0 print:pt-0 print:pb-0', isTeacher ? 'pb-24 lg:pb-0' : '']">
                 <slot />
             </main>
         </div>
