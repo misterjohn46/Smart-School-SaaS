@@ -450,4 +450,37 @@ class TeachingJournalManagementTest extends TestCase
                 ->where('todaySchedules.0.attendance_summary.absent', 0)
             );
     }
+
+    public function test_teaching_payroll_pdf_export_requires_finance_role_and_streams_pdf(): void
+    {
+        TeacherProfile::create([
+            'user_id' => $this->teacher->id,
+            'full_name' => $this->teacher->name,
+            'gender' => 'L',
+            'teaching_rate_per_jp' => 45000,
+        ]);
+
+        $journal = TeachingJournal::create([
+            'academic_year_id' => $this->academicYear->id,
+            'classroom_id' => $this->classroom->id,
+            'subject_id' => $this->subject->id,
+            'teacher_user_id' => $this->teacher->id,
+            'date' => '2026-12-05',
+            'jp_count' => 2,
+            'topic_title' => 'Basis Data Relasional',
+            'learning_activity' => 'Normalisasi tabel',
+        ]);
+
+        $this->actingAs($this->admin)->post(route('academic.journals.verify', $journal->id))->assertRedirect();
+
+        $this->actingAs($this->teacher)
+            ->get(route('finance.teaching-payroll.pdf', ['month' => '2026-12']))
+            ->assertForbidden();
+
+        $response = $this->actingAs($this->admin)
+            ->get(route('finance.teaching-payroll.pdf', ['month' => '2026-12']));
+
+        $response->assertOk();
+        $response->assertHeader('content-type', 'application/pdf');
+    }
 }

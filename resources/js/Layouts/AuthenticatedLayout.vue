@@ -36,6 +36,7 @@ const adminMenus = [
     { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
     { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
     { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
+    { label: 'Honor Mengajar', route: 'finance.teaching-payroll.index', icon: 'wallet' },
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
     { label: 'Tata Tertib & BK', route: 'counseling.violations.index', icon: 'clipboard-check' },
     { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
