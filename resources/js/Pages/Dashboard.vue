@@ -1,9 +1,8 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import TeacherMobileBottomNav from '@/Components/TeacherMobileBottomNav.vue';
-import { teacherMenus } from '@/config/menus';
 import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     user: Object,
@@ -15,96 +14,234 @@ const props = defineProps({
 });
 
 const selectedTab = ref('schedule');
-const mobileMenus = teacherMenus.filter((menu) => menu.mobileLabel);
-const mobileShortcuts = mobileMenus.filter((menu) => menu.route !== 'dashboard');
-const todayLessons = props.schedule.filter((lesson) => lesson.schedule_id);
-const otherMenus = teacherMenus.filter((menu) => !menu.mobileLabel);
-const showMobileMenus = ref(false);
-const mobileIcons = {
-    home: 'M3 10l9-7 9 7v10H3V10zm6 10v-7h6v7',
-    calendar: 'M8 3v4m8-4v4M4 10h16M4 5h16v15H4z',
-    clipboard: 'M9 5H5v16h14V5h-4M9 3h6v4H9zm0 11 2 2 4-4',
-    document: 'M6 3h9l4 4v14H6zm8 0v5h5M9 12h7m-7 4h7',
-};
+const todayLessons = computed(() => props.schedule ?? []);
 </script>
 
 <template>
     <Head title="Dashboard Guru - SIAKAD & LMS Terpadu" />
 
-    <div class="min-h-screen bg-slate-50 text-slate-800 lg:hidden">
-        <header class="sticky top-0 z-30 border-b border-slate-200 bg-white shadow-sm">
-            <div class="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
-                <Link :href="route('profile.edit')" aria-label="Pengaturan profil" class="grid size-11 shrink-0 place-items-center rounded-full bg-indigo-100 font-bold text-indigo-700">
-                    {{ user.name.slice(0, 1).toUpperCase() }}
+    <div class="min-h-screen bg-slate-900 pb-24 text-slate-100 lg:hidden">
+        <!-- Top App Bar (Native Android Style - Sama dengan Portal Siswa) -->
+        <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-900/80 px-4 py-3 backdrop-blur-md">
+            <div class="mx-auto flex max-w-md items-center justify-between gap-3">
+                <Link :href="route('profile.edit')" class="flex min-w-0 items-center gap-3">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 to-indigo-600 font-bold text-white shadow-lg">
+                        {{ user.name.charAt(0).toUpperCase() }}
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-sm font-bold leading-tight text-white">{{ user.name }}</h1>
+                        <p class="truncate text-xs text-slate-400">{{ user.role_label }} &bull; {{ academicYear }}</p>
+                    </div>
                 </Link>
-                <div class="min-w-0 flex-1">
-                    <h1 class="break-words font-bold leading-tight text-slate-900">{{ user.name }}</h1>
-                    <p class="mt-0.5 text-xs text-slate-600">{{ user.role_label }}</p>
-                </div>
-                <Link :href="route('logout')" method="post" as="button" class="min-h-11 rounded-xl bg-slate-100 px-3 text-sm font-semibold">
-                    Keluar
+
+                <Link
+                    :href="route('logout')"
+                    method="post"
+                    as="button"
+                    class="flex shrink-0 items-center gap-1 rounded-xl bg-slate-800/80 px-2.5 py-2 text-xs text-slate-300 transition hover:bg-slate-700 hover:text-white"
+                >
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    <span>Keluar</span>
                 </Link>
             </div>
         </header>
 
-        <main class="mx-auto max-w-xl space-y-4 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))]">
-            <section class="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-5 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wider text-indigo-700">Profil Guru</p>
-                <h2 class="mt-2 break-words text-xl font-bold text-slate-900">{{ user.name }}</h2>
-                <dl class="mt-4 space-y-2 border-t border-indigo-100 pt-3 text-sm">
-                    <div class="flex flex-wrap justify-between gap-x-3"><dt class="text-slate-600">Tahun ajaran</dt><dd class="font-semibold">{{ academicYear }}</dd></div>
-                </dl>
-            </section>
+        <main class="mx-auto max-w-md space-y-4 px-4 py-4">
+            <!-- 1. Kartu Identitas Pendidik Digital (Glassmorphism) -->
+            <div class="relative overflow-hidden rounded-2xl border border-indigo-400/20 bg-gradient-to-br from-indigo-600 via-indigo-800 to-slate-900 p-5 shadow-2xl">
+                <div class="absolute -bottom-6 -right-6 h-32 w-32 rounded-full bg-indigo-500/20 blur-2xl" />
+                <div class="absolute right-0 top-0 p-4 text-6xl font-black opacity-15">
+                    ID
+                </div>
 
-            <div class="grid grid-cols-2 gap-3">
-                <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <h2 class="text-xs font-semibold text-slate-600">Mengajar hari ini</h2>
-                    <p class="mt-2 text-xl font-bold text-indigo-700">{{ todayLessons.length }}</p>
-                    <p class="mt-1 text-xs text-slate-600">sesi terjadwal</p>
-                </section>
-                <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <h2 class="text-xs font-semibold text-slate-600">Materi &amp; tugas</h2>
-                    <Link :href="route('academic.learning.index')" class="mt-2 inline-flex min-h-11 items-center font-semibold text-indigo-700">Buka LMS</Link>
-                </section>
+                <div class="mb-4 flex items-start justify-between">
+                    <div>
+                        <span class="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+                            Kartu Pendidik Digital
+                        </span>
+                        <h2 class="mt-1 text-lg font-black text-white">PORTAL GURU TERPADU</h2>
+                    </div>
+                    <div class="text-right">
+                        <span class="font-mono text-[11px] text-indigo-200">{{ academicYear }}</span>
+                        <div class="flex items-center justify-end gap-1 text-[10px] font-semibold text-emerald-300">
+                            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                            AKTIF MENGAJAR
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-4 space-y-1">
+                    <div class="text-xl font-bold tracking-wide text-white">{{ user.name }}</div>
+                    <div class="text-xs text-indigo-200">Peran: {{ user.role_label }}</div>
+                    <div class="text-xs text-indigo-200">Wali Kelas: {{ user.homeroom_class || stats.homeroom_class }}</div>
+                </div>
+
+                <div class="flex items-center justify-between border-t border-indigo-400/20 pt-3 text-xs">
+                    <div>
+                        <div class="text-[10px] uppercase text-indigo-300">NIP Pendidik</div>
+                        <div class="font-mono text-sm font-bold tracking-wider text-white">{{ user.nip }}</div>
+                    </div>
+                    <div class="rounded-lg bg-white/10 px-3 py-1.5 text-right font-mono text-xs text-indigo-100 backdrop-blur-sm">
+                        STATUS: AKTIF
+                    </div>
+                </div>
             </div>
 
-            <section aria-label="Pintasan guru">
-                <div class="grid grid-cols-4 gap-2">
-                    <Link v-for="menu in mobileShortcuts" :key="menu.route" :href="route(menu.route)"
-                        class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-1 text-xs font-semibold shadow-sm">
-                        <svg aria-hidden="true" class="size-5 text-indigo-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                            <path :d="mobileIcons[menu.icon]" />
-                        </svg>
-                        {{ menu.mobileLabel }}
-                    </Link>
-                    <button type="button" :aria-expanded="showMobileMenus" aria-controls="teacher-extra-menus"
-                        class="flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-1 text-xs font-semibold shadow-sm"
-                        @click="showMobileMenus = !showMobileMenus">
-                        <svg aria-hidden="true" class="size-5 text-indigo-700" viewBox="0 0 24 24" fill="currentColor">
-                            <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
-                        </svg>
-                        Lainnya
-                    </button>
-                </div>
-                <div v-show="showMobileMenus" id="teacher-extra-menus" class="mt-3 grid grid-cols-2 gap-2">
-                    <Link v-for="menu in otherMenus" :key="menu.route" :href="route(menu.route)"
-                        class="flex min-h-12 items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium">
-                        {{ menu.label }}
-                    </Link>
-                </div>
-            </section>
-            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <h2 class="px-4 pt-4 font-semibold">Jadwal hari ini</h2>
-                <p v-if="!todayLessons.length" class="p-4 text-sm text-slate-600">Belum ada jadwal untuk hari ini.</p>
-                <ul v-else class="divide-y divide-slate-100 px-4">
-                    <li v-for="lesson in todayLessons" :key="lesson.id" class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-3 text-sm">
-                        <div>
-                            <p class="font-semibold">{{ lesson.subject }}</p>
-                            <p class="text-slate-600">{{ lesson.classroom }}</p>
+            <!-- 2. Widget Ringkas Mengajar & Binaan -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="flex flex-col justify-between rounded-2xl border border-slate-700/60 bg-slate-800/60 p-4 backdrop-blur-md">
+                    <div>
+                        <div class="mb-2 flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">Mengajar Hari Ini</span>
+                            <span class="rounded-lg bg-emerald-500/10 p-1.5 text-emerald-400">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </span>
                         </div>
-                        <span class="text-slate-600">{{ lesson.time }}</span>
-                    </li>
-                </ul>
+                        <div class="text-base font-bold text-emerald-400">{{ stats.total_teaching_hours }} JP ({{ todayLessons.length }} Sesi)</div>
+                        <div class="mt-0.5 text-[11px] text-slate-400">{{ stats.classes_count }} rombel aktif</div>
+                    </div>
+                    <div class="mt-3 flex items-center gap-1 border-t border-slate-700/40 pt-2 text-[10px] text-slate-400">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        Presensi Siswa: {{ stats.attendance_rate }}
+                    </div>
+                </div>
+
+                <div class="flex flex-col justify-between rounded-2xl border border-slate-700/60 bg-slate-800/60 p-4 backdrop-blur-md">
+                    <div>
+                        <div class="mb-2 flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-400">Kelas Binaan</span>
+                            <span class="rounded-lg bg-amber-500/10 p-1.5 text-amber-400">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                            </span>
+                        </div>
+                        <div class="text-base font-bold text-amber-400">{{ stats.homeroom_class }}</div>
+                        <div class="mt-0.5 text-[11px] text-slate-400">{{ stats.homeroom_students }} siswa binaan</div>
+                    </div>
+                    <div class="mt-3 flex items-center justify-between border-t border-slate-700/40 pt-2 text-[10px]">
+                        <span class="text-slate-400">Tugas LMS</span>
+                        <span class="font-semibold text-amber-400">{{ stats.pending_assignments }} perlu nilai</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Menu Cepat Layanan Guru (4 Grid Android Tiles) -->
+            <section aria-label="Pintasan guru" class="grid grid-cols-4 gap-2.5">
+                <Link
+                    :href="route('academic.learning.index')"
+                    class="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-700/60 bg-slate-800/70 p-3 text-center transition hover:border-indigo-500/40 hover:bg-indigo-600/20"
+                >
+                    <span class="text-lg">📚</span>
+                    <span class="text-[11px] font-bold leading-tight text-slate-200">Materi LMS</span>
+                </Link>
+                <Link
+                    :href="route('academic.grades.index')"
+                    class="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-700/60 bg-slate-800/70 p-3 text-center transition hover:border-emerald-500/40 hover:bg-emerald-600/20"
+                >
+                    <span class="text-lg">📊</span>
+                    <span class="text-[11px] font-bold leading-tight text-slate-200">Penilaian</span>
+                </Link>
+                <Link
+                    :href="route('academic.cbt.index')"
+                    class="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-700/60 bg-slate-800/70 p-3 text-center transition hover:border-amber-500/40 hover:bg-amber-600/20"
+                >
+                    <span class="text-lg">🖥️</span>
+                    <span class="text-[11px] font-bold leading-tight text-slate-200">CBT Ujian</span>
+                </Link>
+                <Link
+                    :href="route('attendance.leave.index')"
+                    class="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-700/60 bg-slate-800/70 p-3 text-center transition hover:border-rose-500/40 hover:bg-rose-600/20"
+                >
+                    <span class="text-lg">📝</span>
+                    <span class="text-[11px] font-bold leading-tight text-slate-200">E-Leave</span>
+                </Link>
+            </section>
+
+            <!-- 4. Banner CBT Monitor Aktif -->
+            <div
+                v-if="cbtOverview?.active_exams_count"
+                class="relative overflow-hidden rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-indigo-900/80 via-purple-900/60 to-slate-800 p-4"
+            >
+                <div class="flex items-start gap-3">
+                    <div class="shrink-0 rounded-xl bg-indigo-500/20 p-2.5 text-indigo-300">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="animate-pulse rounded bg-emerald-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-950">
+                                CBT ONLINE
+                            </span>
+                            <span class="truncate text-[11px] font-medium text-indigo-200">{{ cbtOverview.submitted_count }}/{{ cbtOverview.total_candidates }} Selesai</span>
+                        </div>
+                        <h3 class="mt-1 truncate text-sm font-bold text-white">{{ cbtOverview.latest_exam_title }}</h3>
+                        <div class="mt-3 flex items-center justify-between border-t border-indigo-500/20 pt-2">
+                            <div class="font-mono text-xs font-bold text-amber-300">
+                                TOKEN: {{ cbtOverview.token }}
+                            </div>
+                            <Link
+                                :href="route('academic.cbt.index')"
+                                class="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg transition hover:bg-indigo-500"
+                            >
+                                <span>Kelola CBT</span>
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                </svg>
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Jadwal Mengajar Hari Ini -->
+            <section class="rounded-2xl border border-slate-700/60 bg-slate-800/60 p-4 backdrop-blur-md">
+                <div class="mb-3 flex items-center justify-between">
+                    <h2 class="flex items-center gap-2 text-sm font-bold text-white">
+                        <svg class="h-4 w-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        Jadwal Mengajar Hari Ini
+                    </h2>
+                    <Link :href="route('academic.schedules')" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300">
+                        Lihat Semua
+                    </Link>
+                </div>
+
+                <p v-if="!todayLessons.length" class="rounded-xl border border-slate-700/40 bg-slate-900/50 p-3 text-xs text-slate-400">
+                    Belum ada jadwal mengajar untuk hari ini.
+                </p>
+
+                <div v-else class="space-y-2.5">
+                    <div
+                        v-for="(lesson, idx) in todayLessons"
+                        :key="lesson.id || idx"
+                        class="flex items-center justify-between gap-3 rounded-xl border border-slate-700/40 bg-slate-900/60 p-3"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-xs font-bold text-indigo-300">{{ lesson.time }}</span>
+                                <span
+                                    class="rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                                    :class="{
+                                        'bg-emerald-500/20 text-emerald-400': lesson.status === 'Selesai',
+                                        'bg-amber-500/20 text-amber-400': lesson.status === 'Berlangsung',
+                                        'bg-slate-700 text-slate-300': lesson.status === 'Mendatang',
+                                    }"
+                                >
+                                    {{ lesson.status }}
+                                </span>
+                            </div>
+                            <div class="mt-1 truncate text-xs font-bold text-white">{{ lesson.subject }}</div>
+                            <div class="mt-0.5 truncate text-[11px] text-slate-400">{{ lesson.classroom }} &bull; {{ lesson.room }}</div>
+                        </div>
+                    </div>
+                </div>
             </section>
         </main>
 

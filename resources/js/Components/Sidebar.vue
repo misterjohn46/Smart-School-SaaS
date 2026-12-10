@@ -113,21 +113,22 @@ const iconPaths = {
 </script>
 
 <template>
-    <!-- Overlay backdrop -->
+    <!-- Overlay backdrop (non-guru / admin di mobile) -->
     <div
-        v-show="mobileOpen"
+        v-show="mobileOpen && !isTeacher"
         @click="closeMobile"
         class="fixed inset-0 z-40 bg-gray-900/50 transition-opacity lg:hidden"
     ></div>
 
-    <!-- ===== SIDEBAR UTAMA ===== -->
+    <!-- ===== SIDEBAR UTAMA (Pada Guru, hanya tampil di desktop lg+) ===== -->
     <aside
         :class="[
-            'fixed inset-y-0 left-0 z-50 flex w-64 flex-col',
+            'fixed inset-y-0 left-0 z-50 w-64 flex-col',
             'bg-[#0d1f3c] text-[#dbe6f6]',
             'border-r border-[#162c52]',
             'transform transition-transform duration-300 ease-in-out',
-            mobileOpen ? 'translate-x-0' : '-translate-x-full',
+            isTeacher ? 'hidden lg:flex' : 'flex',
+            !isTeacher && (mobileOpen ? 'translate-x-0' : '-translate-x-full'),
             'lg:translate-x-0',
         ]"
     >
@@ -285,20 +286,26 @@ const iconPaths = {
         :class="[
             'print:hidden no-print fixed top-0 left-0 right-0 z-30 flex h-14 items-center justify-between border-b px-4 lg:hidden shadow-sm',
             isTeacher
-                ? 'border-slate-200 bg-white/95 text-slate-900 backdrop-blur'
+                ? 'border-slate-800/80 bg-slate-900/95 text-white backdrop-blur-md'
                 : 'border-[#162c52] bg-[#0d1f3c] text-white',
         ]"
     >
+        <Link
+            v-if="isTeacher"
+            :href="route('dashboard')"
+            aria-label="Kembali ke Beranda Guru"
+            class="inline-flex items-center justify-center rounded-xl bg-slate-800/80 p-2 text-slate-200 transition hover:bg-slate-700 hover:text-white"
+        >
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+            </svg>
+        </Link>
         <button
+            v-else
             type="button"
             aria-label="Buka menu navigasi"
             @click="mobileOpen = !mobileOpen"
-            :class="[
-                'inline-flex items-center justify-center rounded-lg p-2 transition',
-                isTeacher
-                    ? 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    : 'text-[#c8d7ec] hover:bg-[#13294d] hover:text-white',
-            ]"
+            class="inline-flex items-center justify-center rounded-lg p-2 text-[#c8d7ec] transition hover:bg-[#13294d] hover:text-white"
         >
             <svg v-if="!mobileOpen" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -308,25 +315,24 @@ const iconPaths = {
             </svg>
         </button>
 
-        <span :class="['truncate px-2 text-sm font-bold', isTeacher ? 'text-slate-900' : 'text-white']">
-            {{ isTeacher ? activeMenuLabel : 'SIAKAD & LMS Terpadu' }}
+        <div v-if="isTeacher" class="min-w-0 flex-1 px-3">
+            <p class="truncate text-sm font-bold leading-tight text-white">{{ activeMenuLabel }}</p>
+            <p class="truncate text-[10px] text-slate-400">Portal Guru &bull; SIAKAD</p>
+        </div>
+        <span v-else class="truncate px-2 text-sm font-bold text-white">
+            SIAKAD &amp; LMS Terpadu
         </span>
 
         <Link
             v-if="isTeacher && $page.props.auth?.user"
             :href="route('profile.edit')"
             aria-label="Pengaturan profil"
-            class="grid size-8 shrink-0 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700"
+            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 to-indigo-600 text-xs font-bold text-white shadow"
         >
             {{ $page.props.auth.user.name.slice(0, 1).toUpperCase() }}
         </Link>
         <div v-else class="w-8"></div>
     </header>
 
-    <TeacherMobileBottomNav
-        v-if="isTeacher"
-        :menu-open="mobileOpen"
-        :has-drawer="true"
-        @toggle-menu="mobileOpen = !mobileOpen"
-    />
+    <TeacherMobileBottomNav v-if="isTeacher" />
 </template>

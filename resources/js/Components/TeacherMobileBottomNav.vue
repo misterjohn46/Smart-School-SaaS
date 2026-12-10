@@ -3,19 +3,6 @@ import { Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { teacherMenus } from '@/config/menus';
 
-const props = defineProps({
-    menuOpen: {
-        type: Boolean,
-        default: false,
-    },
-    hasDrawer: {
-        type: Boolean,
-        default: false,
-    },
-});
-
-const emit = defineEmits(['toggle-menu']);
-
 const showSheet = ref(false);
 
 const mobileMenus = teacherMenus.filter((menu) => menu.mobileLabel);
@@ -26,7 +13,17 @@ const mobileIcons = {
     calendar: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
     clipboard: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
     document: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
-    menu: 'M4 6h16M4 12h16M4 18h16',
+    menu: 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z',
+};
+
+const moduleEmoji = {
+    'academic.learning.index': '📚',
+    'academic.grades.index': '📊',
+    'academic.reports.index': '📑',
+    'academic.cbt.index': '🖥️',
+    'attendance.leave.index': '📝',
+    'counseling.violations.index': '⚖️',
+    'academic.meetings.index': '📋',
 };
 
 const isActive = (menuRoute) => {
@@ -41,64 +38,56 @@ const isActive = (menuRoute) => {
     }
 };
 
-const isMenuHighlighted = computed(() => {
-    if (props.hasDrawer) {
-        return props.menuOpen;
-    }
-
-    return showSheet.value || extraMenus.some((menu) => isActive(menu.route));
-});
-
-const handleMenuPress = () => {
-    if (props.hasDrawer) {
-        emit('toggle-menu');
-        return;
-    }
-
-    showSheet.value = !showSheet.value;
-};
+const isMenuHighlighted = computed(() => showSheet.value || extraMenus.some((menu) => isActive(menu.route)));
 </script>
 
 <template>
     <div
-        v-if="!hasDrawer && showSheet"
-        class="print:hidden no-print fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+        v-if="showSheet"
+        class="print:hidden no-print fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-[2px] lg:hidden"
         @click="showSheet = false"
     />
 
     <div
-        v-if="!hasDrawer && showSheet"
-        class="print:hidden no-print fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-xl px-3 pb-3 lg:hidden"
+        v-if="showSheet"
+        class="print:hidden no-print fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-md px-3 lg:hidden"
     >
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
-            <div class="mb-3 flex items-center justify-between">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Menu Guru Lainnya</p>
+        <div class="rounded-3xl border border-slate-700/70 bg-slate-900 p-4 text-slate-100 shadow-2xl">
+            <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-700" />
+            <div class="mb-3 flex items-center justify-between px-1">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-indigo-400">Menu Portal Guru</p>
+                    <p class="text-[11px] text-slate-400">Pilih modul akademik &amp; operasional</p>
+                </div>
                 <button
                     type="button"
-                    class="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+                    class="rounded-xl bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-700"
                     @click="showSheet = false"
                 >
                     Tutup
                 </button>
             </div>
+
             <div class="grid grid-cols-2 gap-2">
                 <Link
                     v-for="menu in extraMenus"
                     :key="menu.route"
                     :href="route(menu.route)"
-                    class="flex min-h-11 items-center rounded-xl border px-3 py-2 text-xs font-semibold transition"
+                    class="flex items-center gap-2.5 rounded-2xl border p-3 text-xs font-semibold transition"
                     :class="isActive(menu.route)
-                        ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'"
+                        ? 'border-indigo-500/50 bg-indigo-600/20 text-indigo-300'
+                        : 'border-slate-700/60 bg-slate-800/70 text-slate-200 hover:border-indigo-500/40 hover:bg-indigo-600/15'"
                     @click="showSheet = false"
                 >
-                    {{ menu.label }}
+                    <span class="text-base leading-none">{{ moduleEmoji[menu.route] || '📌' }}</span>
+                    <span class="truncate">{{ menu.label }}</span>
                 </Link>
             </div>
-            <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+
+            <div class="mt-3 flex items-center gap-2 border-t border-slate-800 pt-3">
                 <Link
                     :href="route('profile.edit')"
-                    class="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    class="flex-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2.5 text-center text-xs font-semibold text-slate-200 hover:bg-slate-700"
                     @click="showSheet = false"
                 >
                     Pengaturan Profil
@@ -107,7 +96,7 @@ const handleMenuPress = () => {
                     :href="route('logout')"
                     method="post"
                     as="button"
-                    class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    class="rounded-xl border border-rose-500/30 bg-rose-500/15 px-4 py-2.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/25"
                     @click="showSheet = false"
                 >
                     Keluar
@@ -118,52 +107,52 @@ const handleMenuPress = () => {
 
     <nav
         aria-label="Navigasi cepat guru"
-        class="print:hidden no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_-6px_rgba(15,23,42,0.08)] backdrop-blur lg:hidden"
+        class="print:hidden no-print fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800 bg-slate-900/95 px-2 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-lg lg:hidden"
     >
-        <div class="mx-auto grid max-w-xl grid-cols-5">
+        <div class="mx-auto grid max-w-md grid-cols-5 items-center">
             <Link
                 v-for="menu in mobileMenus"
                 :key="menu.route"
                 :href="route(menu.route)"
                 :aria-current="isActive(menu.route) ? 'page' : undefined"
-                class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-semibold transition focus-visible:outline-indigo-600"
-                :class="isActive(menu.route) ? 'text-indigo-700' : 'text-slate-500 hover:text-indigo-700'"
+                class="flex flex-col items-center justify-center rounded-xl py-1 transition"
+                :class="isActive(menu.route) ? 'text-indigo-400' : 'text-slate-400 hover:text-slate-200'"
             >
                 <svg
                     aria-hidden="true"
-                    class="size-5"
+                    class="h-5 w-5"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="1.9"
+                    stroke-width="2"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                 >
                     <path :d="mobileIcons[menu.icon] || mobileIcons.home" />
                 </svg>
-                <span>{{ menu.mobileLabel }}</span>
+                <span class="mt-1 text-[10px] font-medium">{{ menu.mobileLabel }}</span>
             </Link>
 
             <button
                 type="button"
-                :aria-expanded="hasDrawer ? menuOpen : showSheet"
-                class="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-semibold transition focus-visible:outline-indigo-600"
-                :class="isMenuHighlighted ? 'text-indigo-700' : 'text-slate-500 hover:text-indigo-700'"
-                @click="handleMenuPress"
+                :aria-expanded="showSheet"
+                class="flex flex-col items-center justify-center rounded-xl py-1 transition"
+                :class="isMenuHighlighted ? 'text-indigo-400' : 'text-slate-400 hover:text-slate-200'"
+                @click="showSheet = !showSheet"
             >
                 <svg
                     aria-hidden="true"
-                    class="size-5"
+                    class="h-5 w-5"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    stroke-width="1.9"
+                    stroke-width="2"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                 >
                     <path :d="mobileIcons.menu" />
                 </svg>
-                <span>Menu</span>
+                <span class="mt-1 text-[10px] font-medium">Menu</span>
             </button>
         </div>
     </nav>
