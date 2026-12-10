@@ -94,30 +94,30 @@ const formatRupiah = (val) => {
 <template>
     <Head title="Master Pos Tarif & Kategori Biaya - Portal Sekolah" />
 
-    <div class="min-h-screen bg-slate-950 font-sans text-slate-100 flex">
+    <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <!-- Sidebar Terpadu -->
         <Sidebar sectionTitle="Operasional Sekolah" />
 
         <!-- Konten Utama -->
         <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
             <!-- Header Atas -->
-            <header class="h-16 border-b border-slate-800 bg-slate-900/60 backdrop-blur-md sticky top-0 z-30 px-6 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <div class="p-2 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20">
+            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 shrink-0">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                     </div>
-                    <div>
-                        <h1 class="font-bold text-lg text-white leading-tight">Master Pos Tarif & Kategori Biaya</h1>
-                        <p class="text-xs text-slate-400">Pengaturan jenis biaya sekolah, tarif default, dan sifat tagihan</p>
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight truncate">Master Pos Tarif &amp; Kategori Biaya</h1>
+                        <p class="text-xs text-slate-500 truncate">Pengaturan jenis biaya sekolah, tarif default, dan sifat tagihan</p>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2.5">
+                <div class="flex items-center gap-2.5 shrink-0">
                     <Link
                         :href="route('finance.bills.index')"
-                        class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors border border-slate-700 inline-flex items-center gap-1.5"
+                        class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 transition-colors border border-slate-300 shadow-sm inline-flex items-center gap-1.5"
                     >
                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -128,20 +128,20 @@ const formatRupiah = (val) => {
             </header>
 
             <!-- Main Workspace -->
-            <main class="p-6 space-y-6 flex-1">
+            <main class="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
                 <!-- Flash Notification -->
-                <div v-if="$page.props.flash?.status" class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 flex items-center justify-between text-sm animate-fade-in">
+                <div v-if="$page.props.flash?.status" class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between text-sm">
                     <div class="flex items-center gap-2">
-                        <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <span>{{ $page.props.flash.status }}</span>
                     </div>
                 </div>
 
-                <div v-if="$page.props.errors?.error" class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-center justify-between text-sm animate-fade-in">
+                <div v-if="$page.props.errors?.error" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between text-sm">
                     <div class="flex items-center gap-2">
-                        <svg class="w-5 h-5 text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg class="w-5 h-5 text-rose-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <span>{{ $page.props.errors.error }}</span>
@@ -150,66 +150,66 @@ const formatRupiah = (val) => {
 
                 <!-- KPI Metric Cards -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Pos Biaya</span>
-                            <span class="p-2 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Pos Biaya</span>
+                            <span class="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                                 </svg>
                             </span>
                         </div>
                         <div class="mt-3 flex items-baseline gap-2">
-                            <span class="text-3xl font-black text-white">{{ categories.length }}</span>
-                            <span class="text-xs text-slate-400">Kategori Biaya</span>
+                            <span class="text-3xl font-black text-slate-900">{{ categories.length }}</span>
+                            <span class="text-xs text-slate-500">Kategori Biaya</span>
                         </div>
                     </div>
 
-                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Tagihan Bulanan (SPP)</span>
-                            <span class="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tagihan Bulanan (SPP)</span>
+                            <span class="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-200">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
                             </span>
                         </div>
                         <div class="mt-3 flex items-baseline gap-2">
-                            <span class="text-3xl font-black text-blue-400">
+                            <span class="text-3xl font-black text-indigo-600">
                                 {{ categories.filter(c => c.is_recurring).length }}
                             </span>
-                            <span class="text-xs text-slate-400">Pos Berulang</span>
+                            <span class="text-xs text-slate-500">Pos Berulang</span>
                         </div>
                     </div>
 
-                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-sm">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Biaya Insidental</span>
-                            <span class="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Biaya Insidental</span>
+                            <span class="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-200">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
                                 </svg>
                             </span>
                         </div>
                         <div class="mt-3 flex items-baseline gap-2">
-                            <span class="text-3xl font-black text-purple-400">
+                            <span class="text-3xl font-black text-amber-600">
                                 {{ categories.filter(c => !c.is_recurring).length }}
                             </span>
-                            <span class="text-xs text-slate-400">Pos Sekali Bayar</span>
+                            <span class="text-xs text-slate-500">Pos Sekali Bayar</span>
                         </div>
                     </div>
                 </div>
 
                 <!-- Action Bar -->
-                <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between shadow-sm">
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
                     <div>
-                        <h3 class="font-bold text-white text-sm">Daftar Kategori & Tarif Standar</h3>
-                        <p class="text-xs text-slate-400">Tarif default akan otomatis mengisi form saat menerbitkan tagihan massal</p>
+                        <h3 class="font-bold text-slate-900 text-sm">Daftar Kategori &amp; Tarif Standar</h3>
+                        <p class="text-xs text-slate-500">Tarif default akan otomatis mengisi form saat menerbitkan tagihan massal</p>
                     </div>
 
                     <button
                         @click="openCreateModal"
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white shadow-lg shadow-teal-600/20 transition-all shrink-0"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all shrink-0"
                     >
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -219,10 +219,10 @@ const formatRupiah = (val) => {
                 </div>
 
                 <!-- Tabel Pos Tarif -->
-                <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl overflow-hidden shadow-sm">
+                <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm text-slate-300">
-                            <thead class="bg-slate-950/80 text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">
+                        <table class="w-full text-left text-sm text-slate-700">
+                            <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
                                 <tr>
                                     <th class="px-6 py-4">Kode</th>
                                     <th class="px-6 py-4">Nama Pos Biaya</th>
@@ -233,23 +233,23 @@ const formatRupiah = (val) => {
                                     <th class="px-6 py-4 text-right">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-800/60">
-                                <tr v-for="item in categories" :key="item.id" class="hover:bg-slate-800/30 transition-colors">
+                            <tbody class="divide-y divide-slate-100 bg-white">
+                                <tr v-for="item in categories" :key="item.id" class="hover:bg-slate-50/80 transition-colors">
                                     <!-- Kode -->
                                     <td class="px-6 py-4 font-mono font-bold whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs bg-slate-800 border border-slate-700 text-teal-400">
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs bg-slate-100 border border-slate-200 text-slate-700">
                                             {{ item.code }}
                                         </span>
                                     </td>
 
                                     <!-- Nama & Deskripsi -->
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="font-bold text-white text-base">{{ item.name }}</div>
-                                        <div class="text-xs text-slate-400">{{ item.description || 'Tidak ada keterangan tambahan' }}</div>
+                                        <div class="font-bold text-slate-900 text-sm">{{ item.name }}</div>
+                                        <div class="text-xs text-slate-500">{{ item.description || 'Tidak ada keterangan tambahan' }}</div>
                                     </td>
 
                                     <!-- Tarif Standar -->
-                                    <td class="px-6 py-4 whitespace-nowrap font-bold text-white">
+                                    <td class="px-6 py-4 whitespace-nowrap font-bold text-slate-900">
                                         {{ formatRupiah(item.default_amount) }}
                                     </td>
 
@@ -257,13 +257,13 @@ const formatRupiah = (val) => {
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <span
                                             v-if="item.is_recurring"
-                                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20"
+                                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200"
                                         >
                                             Bulanan (Berulang)
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20"
+                                            class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200"
                                         >
                                             Insidental (Sekali)
                                         </span>
@@ -273,7 +273,7 @@ const formatRupiah = (val) => {
                                     <td class="px-6 py-4 text-center whitespace-nowrap">
                                         <span
                                             :class="[
-                                                item.is_active ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-slate-800 text-slate-500 border-slate-700',
+                                                item.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200',
                                                 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border'
                                             ]"
                                         >
@@ -282,8 +282,8 @@ const formatRupiah = (val) => {
                                     </td>
 
                                     <!-- Tagihan Terkait -->
-                                    <td class="px-6 py-4 text-center whitespace-nowrap text-xs text-slate-400">
-                                        <span class="font-bold text-white">{{ item.bills_count }}</span> Tagihan
+                                    <td class="px-6 py-4 text-center whitespace-nowrap text-xs text-slate-500">
+                                        <span class="font-bold text-slate-800">{{ item.bills_count }}</span> Tagihan
                                     </td>
 
                                     <!-- Aksi -->
@@ -291,7 +291,7 @@ const formatRupiah = (val) => {
                                         <div class="inline-flex items-center gap-2">
                                             <button
                                                 @click="openEditModal(item)"
-                                                class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors border border-slate-700 text-xs font-medium"
+                                                class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 transition-colors border border-slate-300 text-xs font-medium"
                                                 title="Edit Pos Tarif"
                                             >
                                                 Edit
@@ -300,8 +300,8 @@ const formatRupiah = (val) => {
                                                 @click="deleteCategory(item)"
                                                 :disabled="item.bills_count > 0"
                                                 :class="[
-                                                    item.bills_count > 0 ? 'opacity-30 cursor-not-allowed' : 'hover:bg-rose-500/20',
-                                                    'px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 transition-colors text-xs font-medium'
+                                                    item.bills_count > 0 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-rose-100',
+                                                    'px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 transition-colors text-xs font-medium'
                                                 ]"
                                                 title="Hapus Pos Tarif"
                                             >
@@ -313,7 +313,7 @@ const formatRupiah = (val) => {
 
                                 <tr v-if="categories.length === 0">
                                     <td colspan="7" class="px-6 py-12 text-center text-slate-500">
-                                        <p class="font-medium text-slate-400">Belum ada pos tarif yang terdaftar</p>
+                                        <p class="font-medium text-slate-600">Belum ada pos tarif yang terdaftar</p>
                                     </td>
                                 </tr>
                             </tbody>
@@ -325,24 +325,24 @@ const formatRupiah = (val) => {
     </div>
 
     <!-- ===== MODAL TAMBAH / EDIT POS TARIF ===== -->
-    <div v-if="isModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl animate-scale-up">
+    <div v-if="isModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl text-slate-800">
             <!-- Header Modal -->
-            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
                 <div class="flex items-center gap-2.5">
-                    <div class="p-2 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20">
+                    <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                         </svg>
                     </div>
                     <div>
-                        <h3 class="font-bold text-white text-base">
+                        <h3 class="font-bold text-slate-900 text-base">
                             {{ isEditing ? 'Edit Pos Tarif Biaya' : 'Tambah Pos Tarif Biaya Baru' }}
                         </h3>
-                        <p class="text-xs text-slate-400">Tentukan kode, nama pos biaya, dan tarif standar</p>
+                        <p class="text-xs text-slate-500">Tentukan kode, nama pos biaya, dan tarif standar</p>
                     </div>
                 </div>
-                <button @click="closeModal" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                <button @click="closeModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
@@ -354,62 +354,62 @@ const formatRupiah = (val) => {
                 <div class="space-y-4">
                     <!-- Kode Pos Biaya -->
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                            Kode Pos Biaya <span class="text-rose-400">*</span>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Kode Pos Biaya <span class="text-rose-500">*</span>
                         </label>
                         <input
                             v-model="form.code"
                             type="text"
                             placeholder="Contoh: SPP-BULANAN, DSP-GEDUNG"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 uppercase"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 uppercase"
                             required
                             maxlength="50"
                         />
-                        <div v-if="form.errors.code" class="text-xs text-rose-400 mt-1">{{ form.errors.code }}</div>
+                        <div v-if="form.errors.code" class="text-xs text-rose-600 mt-1">{{ form.errors.code }}</div>
                     </div>
 
                     <!-- Nama Pos Biaya -->
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                            Nama Pos Biaya <span class="text-rose-400">*</span>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Nama Pos Biaya <span class="text-rose-500">*</span>
                         </label>
                         <input
                             v-model="form.name"
                             type="text"
                             placeholder="Contoh: SPP Reguler Bulanan"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             required
                             maxlength="100"
                         />
-                        <div v-if="form.errors.name" class="text-xs text-rose-400 mt-1">{{ form.errors.name }}</div>
+                        <div v-if="form.errors.name" class="text-xs text-rose-600 mt-1">{{ form.errors.name }}</div>
                     </div>
 
                     <!-- Tarif Standar -->
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                            Tarif Standar (Rp) <span class="text-rose-400">*</span>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Tarif Standar (Rp) <span class="text-rose-500">*</span>
                         </label>
                         <input
                             v-model.number="form.default_amount"
                             type="number"
                             min="0"
                             step="1000"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 font-bold"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-bold"
                             required
                         />
-                        <div v-if="form.errors.default_amount" class="text-xs text-rose-400 mt-1">{{ form.errors.default_amount }}</div>
+                        <div v-if="form.errors.default_amount" class="text-xs text-rose-600 mt-1">{{ form.errors.default_amount }}</div>
                     </div>
 
                     <!-- Keterangan -->
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">
                             Keterangan (Opsional)
                         </label>
                         <textarea
                             v-model="form.description"
                             rows="2"
                             placeholder="Catatan pos biaya..."
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         ></textarea>
                     </div>
 
@@ -419,35 +419,35 @@ const formatRupiah = (val) => {
                             <input
                                 v-model="form.is_recurring"
                                 type="checkbox"
-                                class="w-4 h-4 text-teal-500 bg-slate-950 border-slate-800 rounded focus:ring-teal-500 focus:ring-offset-slate-900"
+                                class="w-4 h-4 text-indigo-600 bg-white border-slate-300 rounded focus:ring-indigo-500"
                             />
-                            <span class="text-sm font-medium text-slate-200">Tagihan Berulang (Bulanan seperti SPP)</span>
+                            <span class="text-sm font-medium text-slate-700">Tagihan Berulang (Bulanan seperti SPP)</span>
                         </label>
 
                         <label class="flex items-center gap-3 cursor-pointer">
                             <input
                                 v-model="form.is_active"
                                 type="checkbox"
-                                class="w-4 h-4 text-teal-500 bg-slate-950 border-slate-800 rounded focus:ring-teal-500 focus:ring-offset-slate-900"
+                                class="w-4 h-4 text-indigo-600 bg-white border-slate-300 rounded focus:ring-indigo-500"
                             />
-                            <span class="text-sm font-medium text-slate-200">Pos Tarif Aktif</span>
+                            <span class="text-sm font-medium text-slate-700">Pos Tarif Aktif</span>
                         </label>
                     </div>
                 </div>
 
                 <!-- Footer Modal -->
-                <div class="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+                <div class="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
                     <button
                         type="button"
                         @click="closeModal"
-                        class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                        class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
                         :disabled="form.processing"
-                        class="px-5 py-2 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-500 text-white shadow-lg shadow-teal-600/20 transition-all disabled:opacity-50"
+                        class="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all disabled:opacity-50"
                     >
                         {{ form.processing ? 'Menyimpan...' : (isEditing ? 'Perbarui Pos Biaya' : 'Simpan Pos Biaya') }}
                     </button>

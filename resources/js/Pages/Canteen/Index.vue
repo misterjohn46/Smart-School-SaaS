@@ -286,89 +286,92 @@ const deleteMenu = (menu) => {
 <template>
     <Head title="E-Kantin Sekolah - Jajanan Sehat & Manajemen Stand" />
 
-    <div class="min-h-screen bg-slate-950 font-sans text-slate-100 flex">
-        <Sidebar v-if="canManage" sectionTitle="Operasional Sekolah" />
+    <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
+        <Sidebar v-if="!$page.props.auth?.user?.isStudent" sectionTitle="Operasional Sekolah" />
 
-        <div :class="['flex-1 flex flex-col min-w-0 pb-28', canManage ? 'lg:pl-64' : '']">
+        <div :class="['flex-1 flex flex-col min-w-0 pb-28', !$page.props.auth?.user?.isStudent ? 'lg:pl-64' : '']">
             <!-- Top Header Navigation -->
-            <header class="bg-slate-900/90 border-b border-slate-800 px-6 py-4 sticky top-0 z-20 backdrop-blur-md">
-                <div class="max-w-6xl mx-auto flex items-center justify-between gap-4">
-                    <div class="flex items-center gap-3">
-                        <Link
-                            v-if="!canManage"
-                            :href="route('portal.student')"
-                            class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+                <div class="flex items-center gap-3 min-w-0">
+                    <Link
+                        v-if="$page.props.auth?.user?.isStudent"
+                        :href="route('portal.student')"
+                        class="p-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200 transition shrink-0"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                        </svg>
+                    </Link>
+                    <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 shrink-0">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">
+                            {{ canManage ? 'Manajemen E-Kantin & Stand Sekolah' : 'E-Kantin Sekolah' }}
+                        </h1>
+                        <p class="text-xs text-slate-500 truncate">
+                            {{ canManage ? 'Kelola Stand Vendor, Katalog Menu, Stok Harian & POS Antrean Cashless' : 'Pesan Makanan & Minuman Sehat Tanpa Uang Tunai' }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <template v-if="canManage">
+                        <button
+                            type="button"
+                            @click="openCreateStandModal"
+                            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition"
                         >
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                            </svg>
-                        </Link>
-                        <div>
-                            <h1 class="text-base sm:text-lg font-black tracking-wide text-white">
-                                {{ canManage ? 'MANAJEMEN E-KANTIN & STAND SEKOLAH' : 'E-KANTIN SEKOLAH' }}
-                            </h1>
-                            <p class="text-xs text-slate-400">
-                                {{ canManage ? 'Kelola Stand Vendor, Katalog Menu, Stok Harian & POS Antrean Cashless' : 'Pesan Makanan & Minuman Sehat Tanpa Uang Tunai' }}
-                            </p>
+                            + Stand Baru
+                        </button>
+                        <button
+                            type="button"
+                            @click="openCreateMenuModal()"
+                            :disabled="allStands.length === 0"
+                            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition disabled:opacity-40"
+                        >
+                            + Menu Makanan
+                        </button>
+                    </template>
+
+                    <!-- Wallet Quick Badge -->
+                    <Link
+                        v-if="wallet"
+                        :href="route('wallet.index')"
+                        class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition"
+                    >
+                        <div class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></div>
+                        <div class="text-right">
+                            <div class="text-[9px] text-indigo-600 uppercase font-mono font-bold">Saldo KTS</div>
+                            <div class="text-xs font-bold text-indigo-950 font-mono">{{ formatRupiah(wallet?.balance) }}</div>
                         </div>
-                    </div>
-
-                    <div class="flex items-center gap-2.5">
-                        <template v-if="canManage">
-                            <button
-                                type="button"
-                                @click="openCreateStandModal"
-                                class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow transition"
-                            >
-                                + Stand Baru
-                            </button>
-                            <button
-                                type="button"
-                                @click="openCreateMenuModal()"
-                                :disabled="allStands.length === 0"
-                                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition disabled:opacity-40"
-                            >
-                                + Menu Makanan
-                            </button>
-                        </template>
-
-                        <!-- Wallet Quick Badge -->
-                        <Link
-                            v-if="wallet"
-                            :href="route('wallet.index')"
-                            class="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-indigo-950/80 border border-indigo-500/30 hover:bg-indigo-900/60 transition"
-                        >
-                            <div class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></div>
-                            <div class="text-right">
-                                <div class="text-[9px] text-indigo-300 uppercase font-mono">Saldo KTS</div>
-                                <div class="text-xs font-bold text-white font-mono">{{ formatRupiah(wallet?.balance) }}</div>
-                            </div>
-                        </Link>
-                    </div>
+                    </Link>
                 </div>
             </header>
 
-            <main class="max-w-6xl mx-auto w-full px-4 sm:px-6 py-6 space-y-6">
+            <main class="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
                 <!-- Flash Messages -->
-                <div v-if="$page.props.flash?.status" class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs sm:text-sm flex items-center gap-2">
+                <div v-if="$page.props.flash?.status" class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm flex items-center gap-2">
                     <span>✅</span>
                     <span>{{ $page.props.flash.status }}</span>
                 </div>
-                <div v-if="$page.props.errors?.error" class="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs sm:text-sm flex items-center gap-2">
+                <div v-if="$page.props.errors?.error" class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center gap-2">
                     <span>⚠️</span>
                     <span>{{ $page.props.errors.error }}</span>
                 </div>
 
                 <!-- Tab Switcher untuk Admin / Vendor -->
-                <div v-if="canManage" class="flex items-center gap-2 border-b border-slate-800 pb-3">
+                <div v-if="canManage" class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
                     <button
                         type="button"
                         @click="activeTab = 'manage'"
                         :class="[
                             'px-4 py-2 rounded-xl text-xs font-bold transition',
                             activeTab === 'manage'
-                                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
-                                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                                ? 'bg-indigo-600 text-white shadow-sm'
+                                : 'bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-slate-200'
                         ]"
                     >
                         🏪 Manajemen Stand & Menu ({{ allStands.length }} Stand)
@@ -379,8 +382,8 @@ const deleteMenu = (menu) => {
                         :class="[
                             'px-4 py-2 rounded-xl text-xs font-bold transition',
                             activeTab === 'marketplace'
-                                ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25'
-                                : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                                ? 'bg-indigo-600 text-white shadow-sm'
+                                : 'bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-slate-200'
                         ]"
                     >
                         🍔 Katalog Marketplace Siswa
@@ -391,50 +394,50 @@ const deleteMenu = (menu) => {
                 <div v-if="canManage && activeTab === 'manage'" class="space-y-6">
                     <!-- KPI Cards -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5">
-                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Stand Kantin</span>
-                            <div class="text-2xl font-black text-white mt-2">{{ canteenStats.total_stands }}</div>
-                            <div class="text-xs text-emerald-400 mt-0.5">{{ canteenStats.active_stands }} Stand Buka</div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Stand Kantin</span>
+                            <div class="text-2xl font-black text-slate-900 mt-2">{{ canteenStats.total_stands }}</div>
+                            <div class="text-xs text-emerald-600 font-medium mt-0.5">{{ canteenStats.active_stands }} Stand Buka</div>
                         </div>
-                        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5">
-                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Katalog Menu</span>
-                            <div class="text-2xl font-black text-indigo-400 mt-2">{{ canteenStats.total_menus }}</div>
-                            <div class="text-xs text-slate-400 mt-0.5">Makanan, Minuman & Snack</div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Katalog Menu</span>
+                            <div class="text-2xl font-black text-indigo-600 mt-2">{{ canteenStats.total_menus }}</div>
+                            <div class="text-xs text-slate-500 mt-0.5">Makanan, Minuman & Snack</div>
                         </div>
-                        <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 sm:col-span-2">
-                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Akumulasi Omset E-Kantin</span>
-                            <div class="text-2xl font-black text-emerald-400 font-mono mt-2">{{ formatRupiah(canteenStats.total_revenue) }}</div>
-                            <div class="text-xs text-slate-400 mt-0.5">Total transaksi pembayaran cashless & tunai seluruh stand</div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm sm:col-span-2">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Akumulasi Omset E-Kantin</span>
+                            <div class="text-2xl font-black text-emerald-600 font-mono mt-2">{{ formatRupiah(canteenStats.total_revenue) }}</div>
+                            <div class="text-xs text-slate-500 mt-0.5">Total transaksi pembayaran cashless & tunai seluruh stand</div>
                         </div>
                     </div>
 
                     <!-- Daftar Stand beserta Tabel Menu Masing-masing -->
-                    <div v-if="allStands.length === 0" class="bg-slate-900/60 border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
-                        Belum ada stand kantin terdaftar. Klik tombol <strong>+ Stand Baru</strong> di pojok kanan atas.
+                    <div v-if="allStands.length === 0" class="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500 shadow-sm">
+                        Belum ada stand kantin terdaftar. Klik tombol <strong class="text-slate-800">+ Stand Baru</strong> di pojok kanan atas.
                     </div>
 
-                    <div v-for="stand in allStands" :key="stand.id" class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+                    <div v-for="stand in allStands" :key="stand.id" class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                         <!-- Stand Header -->
-                        <div class="p-5 bg-slate-950/60 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="p-5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div>
-                                <div class="flex items-center gap-2.5">
-                                    <span class="px-2.5 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono text-xs font-bold">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-xs font-bold">
                                         {{ stand.stand_number }}
                                     </span>
-                                    <h3 class="text-base font-bold text-white">{{ stand.name }}</h3>
+                                    <h3 class="text-base font-bold text-slate-900">{{ stand.name }}</h3>
                                     <span
                                         :class="[
-                                            'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
-                                            stand.is_active ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                            'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border',
+                                            stand.is_active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'
                                         ]"
                                     >
                                         {{ stand.is_active ? 'Buka' : 'Tutup' }}
                                     </span>
                                 </div>
-                                <p class="text-xs text-slate-400 mt-1">
-                                    Pengelola: <span class="text-slate-200">{{ stand.vendor_name }}</span>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    Pengelola: <span class="text-slate-700 font-medium">{{ stand.vendor_name }}</span>
                                     <span v-if="stand.phone"> • Telp: {{ stand.phone }}</span>
-                                    • Omset: <span class="text-emerald-400 font-mono font-bold">{{ formatRupiah(stand.total_revenue) }}</span>
+                                    • Omset: <span class="text-emerald-600 font-mono font-bold">{{ formatRupiah(stand.total_revenue) }}</span>
                                     ({{ stand.orders_count }} pesanan)
                                 </p>
                             </div>
@@ -442,28 +445,28 @@ const deleteMenu = (menu) => {
                             <div class="flex flex-wrap items-center gap-2">
                                 <Link
                                     :href="route('canteen.stand.pos', stand.id)"
-                                    class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold transition"
+                                    class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold transition"
                                 >
                                     🖥️ Layar POS Antrean
                                 </Link>
                                 <button
                                     type="button"
                                     @click="openCreateMenuModal(stand.id)"
-                                    class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition"
+                                    class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition"
                                 >
                                     + Tambah Menu
                                 </button>
                                 <button
                                     type="button"
                                     @click="openEditStandModal(stand)"
-                                    class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+                                    class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition"
                                 >
                                     Edit Stand
                                 </button>
                                 <button
                                     type="button"
                                     @click="deleteStand(stand)"
-                                    class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-semibold transition"
+                                    class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition"
                                 >
                                     Hapus
                                 </button>
@@ -472,8 +475,8 @@ const deleteMenu = (menu) => {
 
                         <!-- Tabel Menu di Stand Ini -->
                         <div class="overflow-x-auto">
-                            <table class="w-full text-left text-xs text-slate-300">
-                                <thead class="bg-slate-900/90 text-[11px] font-semibold text-slate-400 uppercase border-b border-slate-800">
+                            <table class="w-full text-left text-xs text-slate-700">
+                                <thead class="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                                     <tr>
                                         <th class="px-5 py-3">Nama Menu</th>
                                         <th class="px-5 py-3">Kategori</th>
@@ -483,32 +486,32 @@ const deleteMenu = (menu) => {
                                         <th class="px-5 py-3 text-right">Aksi</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-slate-800/60">
-                                    <tr v-for="menu in stand.menus" :key="menu.id" class="hover:bg-slate-800/30">
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <tr v-for="menu in stand.menus" :key="menu.id" class="hover:bg-slate-50">
                                         <td class="px-5 py-3.5">
-                                            <div class="font-bold text-white text-sm">{{ menu.name }}</div>
-                                            <div v-if="menu.description" class="text-[11px] text-slate-400 line-clamp-1">{{ menu.description }}</div>
+                                            <div class="font-bold text-slate-900 text-sm">{{ menu.name }}</div>
+                                            <div v-if="menu.description" class="text-[11px] text-slate-500 line-clamp-1">{{ menu.description }}</div>
                                         </td>
                                         <td class="px-5 py-3.5 uppercase font-bold text-[10px]">
-                                            <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                                            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                                                 {{ menu.category }}
                                             </span>
                                         </td>
-                                        <td class="px-5 py-3.5 font-mono font-bold text-emerald-400">
+                                        <td class="px-5 py-3.5 font-mono font-bold text-emerald-600">
                                             {{ formatRupiah(menu.price) }}
                                         </td>
                                         <td class="px-5 py-3.5 text-center font-mono">
-                                            <span :class="menu.stock <= 5 ? 'text-rose-400 font-bold' : 'text-slate-200'">
+                                            <span :class="menu.stock <= 5 ? 'text-rose-600 font-bold' : 'text-slate-700'">
                                                 {{ menu.stock }} porsi
                                             </span>
                                         </td>
                                         <td class="px-5 py-3.5 text-center">
                                             <span
                                                 :class="[
-                                                    'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
+                                                    'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border',
                                                     menu.is_available && menu.stock > 0
-                                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                                        : 'bg-slate-800 text-slate-400'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        : 'bg-slate-100 text-slate-600 border-slate-200'
                                                 ]"
                                             >
                                                 {{ menu.is_available && menu.stock > 0 ? 'Tersedia' : 'Habis / Nonaktif' }}
@@ -519,14 +522,14 @@ const deleteMenu = (menu) => {
                                                 <button
                                                     type="button"
                                                     @click="openEditMenuModal(menu)"
-                                                    class="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 font-semibold"
+                                                    class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold transition"
                                                 >
                                                     Edit
                                                 </button>
                                                 <button
                                                     type="button"
                                                     @click="deleteMenu(menu)"
-                                                    class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 font-semibold"
+                                                    class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition"
                                                 >
                                                     Hapus
                                                 </button>
@@ -535,7 +538,7 @@ const deleteMenu = (menu) => {
                                     </tr>
                                     <tr v-if="!stand.menus || stand.menus.length === 0">
                                         <td colspan="6" class="px-5 py-6 text-center text-slate-500">
-                                            Belum ada menu pada stand ini. Klik <strong>+ Tambah Menu</strong> untuk menambahkan.
+                                            Belum ada menu pada stand ini. Klik <strong class="text-slate-800">+ Tambah Menu</strong> untuk menambahkan.
                                         </td>
                                     </tr>
                                 </tbody>
@@ -547,18 +550,18 @@ const deleteMenu = (menu) => {
                 <!-- ==================== TAB MARKETPLACE SISWA ==================== -->
                 <div v-if="!canManage || activeTab === 'marketplace'" class="space-y-6">
                     <!-- Notification Banners -->
-                    <div v-if="successMessage" class="p-4 rounded-2xl bg-emerald-950/60 border border-emerald-600 text-emerald-300 text-xs flex items-center gap-2">
+                    <div v-if="successMessage" class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
                         <span>🎉</span>
                         <span>{{ successMessage }}</span>
                     </div>
-                    <div v-if="errorMessage" class="p-4 rounded-2xl bg-rose-950/60 border border-rose-600 text-rose-300 text-xs flex items-center gap-2">
+                    <div v-if="errorMessage" class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
                         <span>⚠️</span>
                         <span>{{ errorMessage }}</span>
                     </div>
 
                     <!-- Stand Selection Tabs -->
                     <div>
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-3">Pilih Stand Kantin Buka:</span>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-3">Pilih Stand Kantin Buka:</span>
                         <div class="flex items-center gap-3 overflow-x-auto pb-2 scrollbar-none">
                             <button
                                 v-for="s in stands"
@@ -568,12 +571,12 @@ const deleteMenu = (menu) => {
                                 :class="[
                                     'px-4 py-2.5 rounded-2xl border transition text-left shrink-0',
                                     selectedStandId === s.id
-                                        ? 'bg-indigo-600 text-white border-indigo-400 shadow-lg shadow-indigo-600/30'
-                                        : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-slate-50'
                                 ]"
                             >
                                 <div class="text-xs font-bold">{{ s.name }}</div>
-                                <div class="text-[10px] opacity-75 font-mono">{{ s.stand_number }}</div>
+                                <div class="text-[10px] opacity-80 font-mono">{{ s.stand_number }}</div>
                             </button>
                         </div>
                     </div>
@@ -592,10 +595,10 @@ const deleteMenu = (menu) => {
                             type="button"
                             @click="selectedCategory = cat.id"
                             :class="[
-                                'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition',
+                                'px-3.5 py-1.5 rounded-xl text-xs font-semibold transition shrink-0',
                                 selectedCategory === cat.id
-                                    ? 'bg-slate-200 text-slate-900 font-bold'
-                                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                                    ? 'bg-indigo-600 text-white font-bold shadow-sm'
+                                    : 'bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-slate-200'
                             ]"
                         >
                             {{ cat.label }}
@@ -607,27 +610,29 @@ const deleteMenu = (menu) => {
                         <div
                             v-for="m in filteredMenus"
                             :key="m.id"
-                            class="bg-slate-900 border border-slate-800 hover:border-indigo-500/40 rounded-2xl p-4 transition shadow-lg flex flex-col justify-between"
+                            class="bg-white border border-slate-200 hover:border-indigo-300 rounded-2xl p-4 transition shadow-sm flex flex-col justify-between"
                         >
                             <div>
                                 <div class="flex items-center justify-between mb-2">
-                                    <span class="text-[10px] px-2 py-0.5 rounded-full uppercase font-bold tracking-wider"
-                                        :class="m.category === 'food' ? 'bg-amber-500/20 text-amber-300' : 'bg-blue-500/20 text-blue-300'">
+                                    <span
+                                        class="text-[10px] px-2 py-0.5 rounded-full uppercase font-bold tracking-wider border"
+                                        :class="m.category === 'food' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'"
+                                    >
                                         {{ m.category }}
                                     </span>
-                                    <span class="text-[10px] text-slate-400">Stok: {{ m.stock }}</span>
+                                    <span class="text-[10px] text-slate-500">Stok: {{ m.stock }}</span>
                                 </div>
-                                <h3 class="text-sm font-bold text-white mb-1">{{ m.name }}</h3>
-                                <p class="text-xs text-slate-400 line-clamp-2 mb-3">{{ m.description || 'Menu lezat dan higienis bersertifikasi kantin sehat sekolah.' }}</p>
+                                <h3 class="text-sm font-bold text-slate-900 mb-1">{{ m.name }}</h3>
+                                <p class="text-xs text-slate-500 line-clamp-2 mb-3">{{ m.description || 'Menu lezat dan higienis bersertifikasi kantin sehat sekolah.' }}</p>
                             </div>
 
-                            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
-                                <span class="text-base font-black text-emerald-400 font-mono">{{ formatRupiah(m.price) }}</span>
+                            <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                                <span class="text-base font-black text-emerald-600 font-mono">{{ formatRupiah(m.price) }}</span>
                                 <button
                                     type="button"
                                     @click="addToCart(m)"
                                     :disabled="m.stock <= 0"
-                                    class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow transition flex items-center gap-1 disabled:opacity-40"
+                                    class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-1 disabled:opacity-40"
                                 >
                                     <span>+ Tambah</span>
                                 </button>
@@ -636,32 +641,32 @@ const deleteMenu = (menu) => {
                     </div>
 
                     <!-- Recent Orders Tracker -->
-                    <div v-if="recentOrders && recentOrders.length > 0" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Status Pesanan Terakhir Saya</h3>
+                    <div v-if="recentOrders && recentOrders.length > 0" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Status Pesanan Terakhir Saya</h3>
 
-                        <div class="divide-y divide-slate-800/80">
+                        <div class="divide-y divide-slate-100">
                             <div
                                 v-for="ord in recentOrders"
                                 :key="ord.id"
                                 class="py-3 flex items-center justify-between gap-4 text-xs"
                             >
                                 <div>
-                                    <div class="font-bold text-white">{{ ord.stand_name }} ({{ ord.items_count }} item)</div>
-                                    <div class="text-[10px] text-slate-400 font-mono">{{ ord.order_number }} • {{ ord.order_date }}</div>
+                                    <div class="font-bold text-slate-900">{{ ord.stand_name }} ({{ ord.items_count }} item)</div>
+                                    <div class="text-[10px] text-slate-500 font-mono">{{ ord.order_number }} • {{ ord.order_date }}</div>
                                 </div>
 
                                 <div class="text-right">
                                     <span
                                         :class="[
-                                            'inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase',
-                                            ord.order_status === 'ready' ? 'bg-emerald-500/20 text-emerald-300 animate-pulse' :
-                                            ord.order_status === 'cooking' ? 'bg-amber-500/20 text-amber-300' :
-                                            ord.order_status === 'completed' ? 'bg-slate-800 text-slate-300' : 'bg-blue-500/20 text-blue-300'
+                                            'inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border',
+                                            ord.order_status === 'ready' ? 'bg-emerald-50 text-emerald-700 border-emerald-200 animate-pulse' :
+                                            ord.order_status === 'cooking' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                                            ord.order_status === 'completed' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                                         ]"
                                     >
                                         {{ ord.order_status === 'ready' ? '🔔 Siap Diambil!' : ord.order_status === 'cooking' ? '🍳 Dimasak' : ord.order_status }}
                                     </span>
-                                    <div class="font-mono text-emerald-400 font-bold mt-0.5">{{ formatRupiah(ord.total_amount) }}</div>
+                                    <div class="font-mono text-emerald-600 font-bold mt-0.5">{{ formatRupiah(ord.total_amount) }}</div>
                                 </div>
                             </div>
                         </div>
@@ -672,21 +677,21 @@ const deleteMenu = (menu) => {
 
         <!-- Floating Cart Bar (Bottom) -->
         <div v-if="totalCartCount > 0" class="fixed bottom-4 inset-x-4 max-w-xl mx-auto z-30">
-            <div class="bg-gradient-to-r from-indigo-700 to-indigo-900 border border-indigo-400/40 rounded-2xl p-4 shadow-2xl backdrop-blur-md flex items-center justify-between gap-4">
+            <div class="bg-white border-2 border-indigo-600 rounded-2xl p-4 shadow-xl flex items-center justify-between gap-4">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center font-bold text-white text-base">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center font-bold text-indigo-600 text-base">
                         🛍️
                     </div>
                     <div>
-                        <div class="text-xs font-bold text-white">{{ totalCartCount }} Menu Terpilih</div>
-                        <div class="text-sm font-black text-amber-300 font-mono">{{ formatRupiah(totalCartAmount) }}</div>
+                        <div class="text-xs font-bold text-slate-900">{{ totalCartCount }} Menu Terpilih</div>
+                        <div class="text-sm font-black text-emerald-600 font-mono">{{ formatRupiah(totalCartAmount) }}</div>
                     </div>
                 </div>
 
                 <button
                     type="button"
                     @click="isCartOpen = true"
-                    class="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-indigo-950 text-xs font-black shadow transition flex items-center gap-1.5"
+                    class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-sm transition flex items-center gap-1.5"
                 >
                     Lihat Keranjang & Bayar →
                 </button>
@@ -694,16 +699,16 @@ const deleteMenu = (menu) => {
         </div>
 
         <!-- Checkout Modal -->
-        <div v-if="isCartOpen" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5">
-                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+        <div v-if="isCartOpen" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+            <div class="bg-white border border-slate-200 rounded-2xl p-6 max-w-md w-full shadow-2xl text-slate-800 space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                         <span>🛒</span> Keranjang Jajan E-Kantin
                     </h3>
                     <button
                         type="button"
                         @click="isCartOpen = false"
-                        class="text-slate-400 hover:text-white text-sm font-bold"
+                        class="text-slate-400 hover:text-slate-700 text-sm font-bold"
                     >
                         ✕
                     </button>
@@ -713,26 +718,26 @@ const deleteMenu = (menu) => {
                     <div
                         v-for="item in cart"
                         :key="item.menu_id"
-                        class="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3 text-xs"
+                        class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs"
                     >
                         <div class="flex-1">
-                            <div class="font-bold text-white">{{ item.name }}</div>
-                            <div class="text-slate-400 font-mono">{{ formatRupiah(item.price) }}</div>
+                            <div class="font-bold text-slate-900">{{ item.name }}</div>
+                            <div class="text-slate-500 font-mono">{{ formatRupiah(item.price) }}</div>
                         </div>
 
                         <div class="flex items-center gap-2">
                             <button
                                 type="button"
                                 @click="updateQuantity(item, -1)"
-                                class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center"
+                                class="w-6 h-6 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold flex items-center justify-center"
                             >
                                 -
                             </button>
-                            <span class="font-mono font-bold w-4 text-center">{{ item.quantity }}</span>
+                            <span class="font-mono font-bold w-4 text-center text-slate-900">{{ item.quantity }}</span>
                             <button
                                 type="button"
                                 @click="updateQuantity(item, 1)"
-                                class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center"
+                                class="w-6 h-6 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold flex items-center justify-center"
                             >
                                 +
                             </button>
@@ -740,29 +745,29 @@ const deleteMenu = (menu) => {
                     </div>
                 </div>
 
-                <div class="space-y-3 border-t border-slate-800 pt-3">
+                <div class="space-y-3 border-t border-slate-200 pt-3">
                     <div class="flex justify-between items-center text-sm">
-                        <span class="text-slate-400">Total Tagihan Jajan:</span>
-                        <span class="font-black text-emerald-400 font-mono text-base">{{ formatRupiah(totalCartAmount) }}</span>
+                        <span class="text-slate-600 font-medium">Total Tagihan Jajan:</span>
+                        <span class="font-black text-emerald-600 font-mono text-base">{{ formatRupiah(totalCartAmount) }}</span>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-300 mb-1">Konfirmasi 6-Digit PIN Dompet KTS:</label>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Konfirmasi 6-Digit PIN Dompet KTS:</label>
                         <input
                             type="password"
                             v-model="walletPin"
                             maxlength="6"
                             placeholder="******"
-                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2 text-center text-lg tracking-widest font-mono text-emerald-400 focus:outline-none focus:border-indigo-500"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-4 py-2 text-center text-lg tracking-widest font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         />
-                        <p class="text-[10px] text-slate-400 text-center mt-1">PIN akun demo siswa: <span class="text-white font-mono">123456</span></p>
+                        <p class="text-[10px] text-slate-500 text-center mt-1">PIN akun demo siswa: <span class="text-slate-900 font-bold font-mono">123456</span></p>
                     </div>
 
                     <button
                         type="button"
                         @click="checkout"
                         :disabled="isSubmitting || totalCartCount === 0"
-                        class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black rounded-xl shadow transition disabled:opacity-50"
+                        class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl shadow-sm transition disabled:opacity-50"
                     >
                         {{ isSubmitting ? 'Memproses Transaksi...' : 'BAYAR DENGAN SALDO DOMPET KTS' }}
                     </button>
@@ -771,69 +776,69 @@ const deleteMenu = (menu) => {
         </div>
 
         <!-- ==================== MODAL TAMBAH/EDIT STAND ==================== -->
-        <div v-if="isStandModalOpen" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <h3 class="text-sm font-bold text-white">
+        <div v-if="isStandModalOpen" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900">
                         {{ editingStand ? 'Edit Stand Kantin' : 'Tambah Stand Kantin Baru' }}
                     </h3>
-                    <button type="button" @click="isStandModalOpen = false" class="text-slate-400 hover:text-white">✕</button>
+                    <button type="button" @click="isStandModalOpen = false" class="text-slate-400 hover:text-slate-700">✕</button>
                 </div>
 
                 <form @submit.prevent="submitStand" class="space-y-4">
                     <div class="grid grid-cols-3 gap-3">
                         <div class="col-span-1">
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">No. Stand *</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">No. Stand *</label>
                             <input
                                 v-model="standForm.stand_number"
                                 type="text"
                                 placeholder="ST-01"
                                 required
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             />
                         </div>
                         <div class="col-span-2">
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Stand Kantin *</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Stand Kantin *</label>
                             <input
                                 v-model="standForm.name"
                                 type="text"
                                 placeholder="Kantin Sehat Bu Siti"
                                 required
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             />
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Telepon / WA Pengelola</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Telepon / WA Pengelola</label>
                         <input
                             v-model="standForm.phone"
                             type="text"
                             placeholder="081234567890"
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         />
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Deskripsi Singkat</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Singkat</label>
                         <textarea
                             v-model="standForm.description"
                             rows="2"
                             placeholder="Menyediakan aneka nasi kotak, soto ayam, dan jus buah segar..."
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         ></textarea>
                     </div>
 
-                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                        <input type="checkbox" v-model="standForm.is_active" class="rounded bg-slate-950 border-slate-700 text-indigo-600" />
+                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                        <input type="checkbox" v-model="standForm.is_active" class="rounded bg-white border-slate-300 text-indigo-600 focus:ring-indigo-500" />
                         <span>Stand Aktif (Buka untuk menerima pesanan siswa)</span>
                     </label>
 
-                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
-                        <button type="button" @click="isStandModalOpen = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">
+                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                        <button type="button" @click="isStandModalOpen = false" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
                             Batal
                         </button>
-                        <button type="submit" :disabled="standForm.processing" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+                        <button type="submit" :disabled="standForm.processing" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
                             {{ standForm.processing ? 'Menyimpan...' : 'Simpan Stand' }}
                         </button>
                     </div>
@@ -842,22 +847,22 @@ const deleteMenu = (menu) => {
         </div>
 
         <!-- ==================== MODAL TAMBAH/EDIT MENU ==================== -->
-        <div v-if="isMenuModalOpen" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
-                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <h3 class="text-sm font-bold text-white">
+        <div v-if="isMenuModalOpen" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl text-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900">
                         {{ editingMenu ? 'Edit Menu Kantin' : 'Tambah Menu Makanan / Minuman' }}
                     </h3>
-                    <button type="button" @click="isMenuModalOpen = false" class="text-slate-400 hover:text-white">✕</button>
+                    <button type="button" @click="isMenuModalOpen = false" class="text-slate-400 hover:text-slate-700">✕</button>
                 </div>
 
                 <form @submit.prevent="submitMenu" class="space-y-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Stand Kantin *</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Stand Kantin *</label>
                         <select
                             v-model="menuForm.canteen_stand_id"
                             required
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         >
                             <option v-for="st in allStands" :key="st.id" :value="st.id">
                                 {{ st.stand_number }} - {{ st.name }}
@@ -867,21 +872,21 @@ const deleteMenu = (menu) => {
 
                     <div class="grid grid-cols-3 gap-3">
                         <div class="col-span-2">
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Menu *</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Menu *</label>
                             <input
                                 v-model="menuForm.name"
                                 type="text"
                                 placeholder="Nasi Ayam Geprek"
                                 required
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             />
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori *</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori *</label>
                             <select
                                 v-model="menuForm.category"
                                 required
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             >
                                 <option value="food">Makanan</option>
                                 <option value="drink">Minuman</option>
@@ -893,58 +898,58 @@ const deleteMenu = (menu) => {
 
                     <div class="grid grid-cols-3 gap-3">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Harga Jual (Rp) *</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Harga Jual (Rp) *</label>
                             <input
                                 v-model.number="menuForm.price"
                                 type="number"
                                 min="500"
                                 step="500"
                                 required
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             />
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Modal/HPP (Rp)</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Modal/HPP (Rp)</label>
                             <input
                                 v-model.number="menuForm.cost_price"
                                 type="number"
                                 min="0"
                                 step="500"
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             />
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Stok Porsi *</label>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Stok Porsi *</label>
                             <input
                                 v-model.number="menuForm.stock"
                                 type="number"
                                 min="0"
                                 required
-                                class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-mono focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             />
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Keterangan Menu</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan Menu</label>
                         <textarea
                             v-model="menuForm.description"
                             rows="2"
                             placeholder="Komposisi bahan sehat tanpa pengawet..."
-                            class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         ></textarea>
                     </div>
 
-                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                        <input type="checkbox" v-model="menuForm.is_available" class="rounded bg-slate-950 border-slate-700 text-emerald-600" />
+                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                        <input type="checkbox" v-model="menuForm.is_available" class="rounded bg-white border-slate-300 text-emerald-600 focus:ring-emerald-500" />
                         <span>Menu Tersedia Hari Ini</span>
                     </label>
 
-                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
-                        <button type="button" @click="isMenuModalOpen = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">
+                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                        <button type="button" @click="isMenuModalOpen = false" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
                             Batal
                         </button>
-                        <button type="submit" :disabled="menuForm.processing" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                        <button type="submit" :disabled="menuForm.processing" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
                             {{ menuForm.processing ? 'Menyimpan...' : 'Simpan Menu' }}
                         </button>
                     </div>

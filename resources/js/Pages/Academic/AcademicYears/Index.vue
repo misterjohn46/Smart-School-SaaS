@@ -112,29 +112,29 @@ const deleteYear = (item) => {
 <template>
     <Head title="Master Tahun Ajaran & Semester - Portal Sekolah" />
 
-    <div class="min-h-screen bg-slate-950 font-sans text-slate-100 flex">
+    <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <!-- Sidebar Terpadu -->
         <Sidebar sectionTitle="Master Data Akademik" />
 
         <!-- Konten Utama -->
         <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
             <!-- Header Atas -->
-            <header class="h-16 border-b border-slate-800 bg-slate-900/60 backdrop-blur-md sticky top-0 z-30 px-6 flex items-center justify-between">
+            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
                 <div class="flex items-center gap-3">
-                    <div class="p-2 rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                    <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                     </div>
                     <div>
-                        <h1 class="font-bold text-lg text-white leading-tight">Master Tahun Ajaran & Semester</h1>
-                        <p class="text-xs text-slate-400">Pengaturan tahun kalender akademik, semester aktif & rentang tanggal efektif</p>
+                        <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight">Master Tahun Ajaran & Semester</h1>
+                        <p class="text-xs text-slate-500">Pengaturan tahun kalender akademik, semester aktif & rentang tanggal efektif</p>
                     </div>
                 </div>
 
                 <button
                     @click="openCreateModal"
-                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/20 flex items-center gap-2 transition"
+                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm flex items-center gap-2 transition"
                 >
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -143,41 +143,41 @@ const deleteYear = (item) => {
                 </button>
             </header>
 
-            <!-- Status Flash Notification -->
-            <div v-if="$page.props.flash?.status" class="mx-6 mt-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-between text-sm">
-                <div class="flex items-center gap-2">
-                    <svg class="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span>{{ $page.props.flash.status }}</span>
+            <main class="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+                <!-- Status Flash Notification -->
+                <div v-if="$page.props.flash?.status" class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between text-sm">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                        </svg>
+                        <span>{{ $page.props.flash.status }}</span>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Error Flash Notification -->
-            <div v-if="$page.props.errors?.error" class="mx-6 mt-4 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-between text-sm">
-                <div class="flex items-center gap-2">
-                    <svg class="w-5 h-5 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                    <span>{{ $page.props.errors.error }}</span>
+                <!-- Error Flash Notification -->
+                <div v-if="$page.props.errors?.error" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between text-sm">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-5 h-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <span>{{ $page.props.errors.error }}</span>
+                    </div>
                 </div>
-            </div>
 
-            <main class="p-6 space-y-6">
                 <!-- Banner Highlight Tahun Ajaran Aktif Saat Ini -->
-                <div class="p-5 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-slate-900/80 to-slate-900/60 border border-emerald-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-white to-white border border-emerald-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2">
                             <span class="relative flex h-3 w-3">
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                 <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
                             </span>
-                            <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Tahun Ajaran Aktif Operasional</span>
+                            <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Tahun Ajaran Aktif Operasional</span>
                         </div>
-                        <h2 class="text-2xl font-black text-white">
+                        <h2 class="text-2xl font-black text-slate-900">
                             {{ activeYear ? `${activeYear.name} - Semester ${activeYear.semester === 'ganjil' ? 'Ganjil' : 'Genap'}` : 'Belum Ditetapkan' }}
                         </h2>
-                        <p class="text-xs text-slate-400 flex items-center gap-3">
+                        <p class="text-xs text-slate-500 flex flex-wrap items-center gap-3">
                             <span>📅 Periode: {{ activeYear?.start_date || 'Belum diatur' }} s/d {{ activeYear?.end_date || 'Belum diatur' }}</span>
                             <span>•</span>
                             <span>🏫 {{ stats.active_classrooms_count }} Rombel Kelas Terdaftar di Periode Ini</span>
@@ -185,7 +185,7 @@ const deleteYear = (item) => {
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <span class="px-3.5 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30 flex items-center gap-1.5">
+                        <span class="px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 flex items-center gap-1.5">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
@@ -196,45 +196,45 @@ const deleteYear = (item) => {
 
                 <!-- Kartu Statistik -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
-                        <div class="p-3 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
+                        <div class="p-3 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
                             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                             </svg>
                         </div>
                         <div>
-                            <p class="text-xs font-medium text-slate-400">Total Riwayat Tahun Ajaran</p>
-                            <h3 class="text-xl font-bold text-white">{{ stats.total_years }} Periode</h3>
+                            <p class="text-xs font-medium text-slate-500">Total Riwayat Tahun Ajaran</p>
+                            <h3 class="text-xl font-bold text-slate-900">{{ stats.total_years }} Periode</h3>
                         </div>
                     </div>
 
-                    <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
-                        <div class="p-3 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
+                        <div class="p-3 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
                             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                             </svg>
                         </div>
                         <div>
-                            <p class="text-xs font-medium text-slate-400">Rombel di Periode Aktif</p>
-                            <h3 class="text-xl font-bold text-emerald-400">{{ stats.active_classrooms_count }} Kelas</h3>
+                            <p class="text-xs font-medium text-slate-500">Rombel di Periode Aktif</p>
+                            <h3 class="text-xl font-bold text-emerald-600">{{ stats.active_classrooms_count }} Kelas</h3>
                         </div>
                     </div>
 
-                    <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex items-center gap-3">
-                        <div class="p-3 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
+                        <div class="p-3 rounded-xl bg-sky-50 text-sky-600 border border-sky-100">
                             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
                             </svg>
                         </div>
                         <div>
-                            <p class="text-xs font-medium text-slate-400">Total Seluruh Rombel Master</p>
-                            <h3 class="text-xl font-bold text-blue-400">{{ stats.total_classrooms }} Kelas</h3>
+                            <p class="text-xs font-medium text-slate-500">Total Seluruh Rombel Master</p>
+                            <h3 class="text-xl font-bold text-sky-600">{{ stats.total_classrooms }} Kelas</h3>
                         </div>
                     </div>
                 </div>
 
                 <!-- Filter & Search Bar -->
-                <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                         <div class="relative w-full sm:w-64">
                             <input
@@ -242,7 +242,7 @@ const deleteYear = (item) => {
                                 v-model="search"
                                 @keyup.enter="applyFilters"
                                 placeholder="Cari tahun ajaran..."
-                                class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 pl-8"
+                                class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 pl-8"
                             />
                             <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -252,7 +252,7 @@ const deleteYear = (item) => {
                         <select
                             v-model="semester"
                             @change="applyFilters"
-                            class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                            class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         >
                             <option value="">Semua Semester</option>
                             <option value="ganjil">Ganjil</option>
@@ -262,7 +262,7 @@ const deleteYear = (item) => {
                         <select
                             v-model="isActive"
                             @change="applyFilters"
-                            class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                            class="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         >
                             <option value="">Semua Status</option>
                             <option value="1">Sedang Aktif</option>
@@ -272,7 +272,7 @@ const deleteYear = (item) => {
                         <button
                             v-if="search || semester || isActive !== ''"
                             @click="resetFilters"
-                            class="text-xs text-slate-400 hover:text-white px-2 py-1 transition"
+                            class="text-xs font-medium text-slate-500 hover:text-slate-900 px-2 py-1 transition"
                         >
                             Reset
                         </button>
@@ -280,10 +280,10 @@ const deleteYear = (item) => {
                 </div>
 
                 <!-- Tabel Data Tahun Ajaran -->
-                <div class="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+                <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs text-slate-300">
-                            <thead class="bg-slate-950/70 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                        <table class="w-full text-left text-xs text-slate-700">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
                                 <tr>
                                     <th class="px-4 py-3 font-semibold">Tahun Ajaran</th>
                                     <th class="px-4 py-3 font-semibold">Semester</th>
@@ -293,22 +293,22 @@ const deleteYear = (item) => {
                                     <th class="px-4 py-3 font-semibold text-right">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-800/60">
+                            <tbody class="divide-y divide-slate-100 bg-white">
                                 <tr
                                     v-for="item in academicYears.data"
                                     :key="item.id"
                                     :class="[
-                                        'hover:bg-slate-800/40 transition',
-                                        item.is_active ? 'bg-emerald-950/10' : ''
+                                        'hover:bg-slate-50/80 transition',
+                                        item.is_active ? 'bg-emerald-50/40' : ''
                                     ]"
                                 >
                                     <!-- Tahun Ajaran -->
-                                    <td class="px-4 py-3 font-semibold text-white">
+                                    <td class="px-4 py-3 font-semibold text-slate-900">
                                         <div class="flex items-center gap-2">
                                             <span>{{ item.name }}</span>
                                             <span
                                                 v-if="item.is_active"
-                                                class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                                class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
                                             >
                                                 AKTIF SAAT INI
                                             </span>
@@ -321,8 +321,8 @@ const deleteYear = (item) => {
                                             :class="[
                                                 'px-2.5 py-0.5 rounded-full text-[10px] font-bold border',
                                                 item.semester === 'ganjil'
-                                                    ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
-                                                    : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                                    ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                                    : 'bg-amber-50 text-amber-700 border-amber-200'
                                             ]"
                                         >
                                             {{ item.semester_label }}
@@ -330,17 +330,17 @@ const deleteYear = (item) => {
                                     </td>
 
                                     <!-- Periode Kalender -->
-                                    <td class="px-4 py-3 text-slate-300">
+                                    <td class="px-4 py-3 text-slate-600">
                                         <div class="flex items-center gap-1.5">
                                             <span>{{ item.start_date_formatted }}</span>
-                                            <span class="text-slate-500">→</span>
+                                            <span class="text-slate-400">→</span>
                                             <span>{{ item.end_date_formatted }}</span>
                                         </div>
                                     </td>
 
                                     <!-- Rombel Kelas -->
                                     <td class="px-4 py-3 text-center">
-                                        <span class="px-2 py-0.5 rounded-lg text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-200">
+                                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-600">
                                             {{ item.classrooms_count }} Rombel
                                         </span>
                                     </td>
@@ -350,14 +350,14 @@ const deleteYear = (item) => {
                                         <button
                                             v-if="!item.is_active"
                                             @click="activateYear(item)"
-                                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-emerald-600/30 text-slate-400 hover:text-emerald-300 border border-slate-700 hover:border-emerald-500/40 transition"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-300 hover:border-emerald-200 transition"
                                             title="Klik untuk menjadikan tahun ajaran ini aktif"
                                         >
                                             Jadikan Aktif
                                         </button>
                                         <span
                                             v-else
-                                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-1"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1"
                                         >
                                             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
@@ -371,7 +371,7 @@ const deleteYear = (item) => {
                                         <div class="flex items-center justify-end gap-1.5">
                                             <button
                                                 @click="openEditModal(item)"
-                                                class="p-1 rounded text-amber-400 hover:text-amber-300 hover:bg-amber-400/10 transition"
+                                                class="p-1.5 rounded-lg text-amber-600 hover:text-amber-700 hover:bg-amber-50 transition"
                                                 title="Edit Data"
                                             >
                                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -382,7 +382,7 @@ const deleteYear = (item) => {
                                             <button
                                                 v-if="!item.is_active"
                                                 @click="deleteYear(item)"
-                                                class="p-1 rounded text-rose-400 hover:text-rose-300 hover:bg-rose-400/10 transition"
+                                                class="p-1.5 rounded-lg text-rose-600 hover:text-rose-700 hover:bg-rose-50 transition"
                                                 title="Hapus Tahun Ajaran"
                                             >
                                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -396,10 +396,10 @@ const deleteYear = (item) => {
                                 <tr v-if="!academicYears.data || academicYears.data.length === 0">
                                     <td colspan="6" class="text-center py-10 text-slate-500">
                                         <div class="flex flex-col items-center justify-center gap-2">
-                                            <svg class="w-10 h-10 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <svg class="w-10 h-10 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                             </svg>
-                                            <p class="text-sm">Belum ada data tahun ajaran.</p>
+                                            <p class="text-sm text-slate-600">Belum ada data tahun ajaran.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -408,7 +408,7 @@ const deleteYear = (item) => {
                     </div>
 
                     <!-- Pagination -->
-                    <div v-if="academicYears.links && academicYears.links.length > 3" class="p-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                    <div v-if="academicYears.links && academicYears.links.length > 3" class="p-4 border-t border-slate-200 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
                         <div>
                             Menampilkan {{ academicYears.from || 0 }} - {{ academicYears.to || 0 }} dari {{ academicYears.total || 0 }} data
                         </div>
@@ -418,8 +418,8 @@ const deleteYear = (item) => {
                                 :key="i"
                                 :href="link.url || '#'"
                                 :class="[
-                                    'px-2.5 py-1 rounded text-xs transition',
-                                    link.active ? 'bg-indigo-600 text-white font-bold' : 'hover:bg-slate-800 text-slate-300',
+                                    'px-2.5 py-1 rounded-lg text-xs border transition',
+                                    link.active ? 'bg-indigo-600 border-indigo-600 text-white font-bold' : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-600',
                                     !link.url ? 'opacity-40 cursor-not-allowed' : ''
                                 ]"
                                 v-html="link.label"
@@ -436,26 +436,26 @@ const deleteYear = (item) => {
     <!-- ======================================================== -->
     <div
         v-if="showModal"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto"
     >
-        <div class="relative w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl p-6 text-slate-100">
-            <div class="flex items-center justify-between pb-4 border-b border-slate-800">
-                <div class="flex items-center gap-2">
-                    <div class="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+        <div class="relative w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 text-slate-800">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-200">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-white">
+                        <h3 class="text-base font-bold text-slate-900">
                             {{ isEditing ? 'Edit Tahun Ajaran' : 'Tambah Tahun Ajaran Baru' }}
                         </h3>
-                        <p class="text-xs text-slate-400">Atur kalender semester dan status keaktifan sistem</p>
+                        <p class="text-xs text-slate-500">Atur kalender semester dan status keaktifan sistem</p>
                     </div>
                 </div>
                 <button
                     @click="showModal = false"
-                    class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
                 >
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -465,74 +465,74 @@ const deleteYear = (item) => {
 
             <form @submit.prevent="submitForm" class="space-y-4 mt-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Nama Tahun Ajaran *</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Tahun Ajaran *</label>
                     <input
                         type="text"
                         v-model="form.name"
                         required
                         placeholder="Contoh: 2024/2025"
-                        class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                        class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     />
-                    <div v-if="form.errors.name" class="text-rose-400 text-[11px] mt-1">{{ form.errors.name }}</div>
+                    <div v-if="form.errors.name" class="text-rose-600 text-[11px] mt-1">{{ form.errors.name }}</div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-300 mb-1">Semester *</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Semester *</label>
                     <select
                         v-model="form.semester"
                         required
-                        class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                        class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                     >
                         <option value="ganjil">Semester Ganjil</option>
                         <option value="genap">Semester Genap</option>
                     </select>
-                    <div v-if="form.errors.semester" class="text-rose-400 text-[11px] mt-1">{{ form.errors.semester }}</div>
+                    <div v-if="form.errors.semester" class="text-rose-600 text-[11px] mt-1">{{ form.errors.semester }}</div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Tanggal Mulai Semester</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Mulai Semester</label>
                         <input
                             type="date"
                             v-model="form.start_date"
-                            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         />
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1">Tanggal Selesai Semester</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Selesai Semester</label>
                         <input
                             type="date"
                             v-model="form.end_date"
-                            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                            class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                         />
-                        <div v-if="form.errors.end_date" class="text-rose-400 text-[11px] mt-1">{{ form.errors.end_date }}</div>
+                        <div v-if="form.errors.end_date" class="text-rose-600 text-[11px] mt-1">{{ form.errors.end_date }}</div>
                     </div>
                 </div>
 
-                <div class="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
                     <div>
-                        <span class="text-xs font-semibold text-white block">Tahun Ajaran Aktif</span>
-                        <span class="text-[11px] text-slate-400">Jadikan periode ini sebagai acuan aktif KBM, presensi & nilai</span>
+                        <span class="text-xs font-semibold text-slate-900 block">Tahun Ajaran Aktif</span>
+                        <span class="text-[11px] text-slate-500">Jadikan periode ini sebagai acuan aktif KBM, presensi & nilai</span>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" v-model="form.is_active" class="sr-only peer">
-                        <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                        <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
                     </label>
                 </div>
 
                 <!-- Footer Actions -->
-                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
                     <button
                         type="button"
                         @click="showModal = false"
-                        class="px-4 py-2 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-300 text-xs font-semibold transition"
+                        class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
                         :disabled="form.processing"
-                        class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/20 transition disabled:opacity-50"
+                        class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition disabled:opacity-50"
                     >
                         {{ form.processing ? 'Menyimpan...' : (isEditing ? 'Perbarui' : 'Simpan') }}
                     </button>

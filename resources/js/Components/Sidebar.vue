@@ -58,13 +58,9 @@ const effectiveSectionTitle = computed(() => {
     return props.sectionTitle || 'Operasional Sekolah';
 });
 
-const visibleMenus = computed(() => {
-    const firstMenu = effectiveMenus.value[0];
+const hasEmbeddedHeaders = computed(() => Boolean(effectiveMenus.value[0]?.isHeader));
 
-    return firstMenu?.isHeader && firstMenu.label === effectiveSectionTitle.value
-        ? effectiveMenus.value.slice(1)
-        : effectiveMenus.value;
-});
+const visibleMenus = computed(() => effectiveMenus.value);
 
 const isActive = (menu) => {
     if (menu.route && typeof route === 'function') {
@@ -144,7 +140,7 @@ const iconPaths = {
 
         <!-- ===== MENU NAVIGASI ===== -->
         <nav class="flex flex-1 flex-col overflow-y-auto px-3 py-4 space-y-1">
-            <div class="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-[#7d93b5]">
+            <div v-if="!hasEmbeddedHeaders" class="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-[#7d93b5]">
                 {{ effectiveSectionTitle }}
             </div>
 
