@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property string $full_name
  * @property int $teaching_rate_per_jp
+ * @property int $attendance_rate_per_day
  */
 class TeacherProfile extends Model
 {

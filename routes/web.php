@@ -393,6 +393,7 @@ Route::middleware(['auth', $roleCounseling])->group(function () {
 Route::middleware(['auth', $roleFinance])->group(function () {
     Route::get('/finance/teaching-payroll', [TeachingPayrollController::class, 'index'])->name('finance.teaching-payroll.index');
     Route::get('/finance/teaching-payroll/pdf', [TeachingPayrollController::class, 'exportPdf'])->name('finance.teaching-payroll.pdf');
+    Route::put('/finance/teaching-payroll/settings', [TeachingPayrollController::class, 'updateSettings'])->name('finance.teaching-payroll.settings');
     Route::put('/finance/teaching-payroll/rates/{id}', [TeachingPayrollController::class, 'rate'])->name('finance.teaching-payroll.rate');
     Route::post('/finance/teaching-payroll/lock', [TeachingPayrollController::class, 'lock'])->name('finance.teaching-payroll.lock');
     Route::post('/finance/teaching-payroll/paid', [TeachingPayrollController::class, 'paid'])->name('finance.teaching-payroll.paid');

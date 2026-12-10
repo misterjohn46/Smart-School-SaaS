@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\Attendance;
 use App\Models\Classroom;
 use App\Models\CurriculumOutcome;
 use App\Models\Department;
@@ -482,5 +483,115 @@ class TeachingJournalManagementTest extends TestCase
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_teaching_payroll_supports_per_day_attendance_per_jp_and_combined_modes(): void
+    {
+        $profile = TeacherProfile::create([
+            'user_id' => $this->teacher->id,
+            'full_name' => $this->teacher->name,
+            'gender' => 'L',
+        ]);
+
+        // Set kedua komponen tarif: Rp 25.000/datang + Rp 40.000/JP
+        $this->actingAs($this->admin)
+            ->put(route('finance.teaching-payroll.rate', $profile->id), [
+                'attendance_rate_per_day' => 25000,
+                'teaching_rate_per_jp' => 40000,
+            ])
+            ->assertRedirect();
+
+        // 2 hari presensi guru: 1 hadir, 1 terlambat, plus 1 izin (tidak dihitung datang)
+        Attendance::create([
+            'user_id' => $this->teacher->id,
+            'date' => '2026-12-01',
+            'time_in' => '06:55:00',
+            'status' => 'hadir',
+            'method' => 'rfid',
+        ]);
+        Attendance::create([
+            'user_id' => $this->teacher->id,
+            'date' => '2026-12-02',
+            'time_in' => '07:20:00',
+            'status' => 'terlambat',
+            'method' => 'gps_mobile',
+        ]);
+        Attendance::create([
+            'user_id' => $this->teacher->id,
+            'date' => '2026-12-03',
+            'status' => 'izin',
+            'method' => 'manual',
+        ]);
+
+        // 1 jurnal terverifikasi 2 JP
+        $journal = TeachingJournal::create([
+            'academic_year_id' => $this->academicYear->id,
+            'classroom_id' => $this->classroom->id,
+            'subject_id' => $this->subject->id,
+            'teacher_user_id' => $this->teacher->id,
+            'date' => '2026-12-01',
+            'jp_count' => 2,
+            'topic_title' => 'Algoritma Pemrograman',
+            'learning_activity' => 'Latihan pseudocode',
+        ]);
+        $this->post(route('academic.journals.verify', $journal->id))->assertRedirect();
+
+        $index = route('finance.teaching-payroll.index', ['month' => '2026-12']);
+
+        // 1. Mode default 'combined' dengan count_late_as_present = true -> 2*25.000 + 2*40.000 = 130.000
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('review.mode', 'combined')
+            ->where('review.attendance_total', 50000)
+            ->where('review.teaching_total', 80000)
+            ->where('review.total', 130000)
+        );
+
+        // 2. Nonaktifkan hitung terlambat -> 1*25.000 + 2*40.000 = 105.000
+        $this->put(route('finance.teaching-payroll.settings'), [
+            'payroll_mode' => 'combined',
+            'count_late_as_present' => false,
+        ])->assertRedirect();
+
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('review.attendance_total', 25000)
+            ->where('review.teaching_total', 80000)
+            ->where('review.total', 105000)
+        );
+
+        // 3. Mode 'attendance_only' -> hanya hitung datang (2*25.000 = 50.000)
+        $this->put(route('finance.teaching-payroll.settings'), [
+            'payroll_mode' => 'attendance_only',
+            'count_late_as_present' => true,
+        ])->assertRedirect();
+
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('review.mode', 'attendance_only')
+            ->where('review.attendance_total', 50000)
+            ->where('review.teaching_total', 0)
+            ->where('review.total', 50000)
+        );
+
+        // 4. Mode 'teaching_only' -> hanya hitung JP (2*40.000 = 80.000)
+        $this->put(route('finance.teaching-payroll.settings'), [
+            'payroll_mode' => 'teaching_only',
+            'count_late_as_present' => true,
+        ])->assertRedirect();
+
+        $this->get($index)->assertInertia(fn (Assert $page) => $page
+            ->where('review.mode', 'teaching_only')
+            ->where('review.attendance_total', 0)
+            ->where('review.teaching_total', 80000)
+            ->where('review.total', 80000)
+        );
+
+        // 5. PDF tetap valid di mode kombinasi
+        $this->put(route('finance.teaching-payroll.settings'), [
+            'payroll_mode' => 'combined',
+            'count_late_as_present' => true,
+        ])->assertRedirect();
+
+        $this->get(route('finance.teaching-payroll.pdf', ['month' => '2026-12']))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
     }
 }
