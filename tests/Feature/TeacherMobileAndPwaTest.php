@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Models\StudentProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -21,6 +22,8 @@ class TeacherMobileAndPwaTest extends TestCase
 
         Role::firstOrCreate(['name' => RoleName::Admin->value]);
         Role::firstOrCreate(['name' => RoleName::Teacher->value]);
+        Role::firstOrCreate(['name' => RoleName::Parent->value]);
+        Role::firstOrCreate(['name' => RoleName::Student->value]);
     }
 
     public function test_pwa_manifest_service_worker_and_icons_are_available(): void
@@ -83,6 +86,42 @@ class TeacherMobileAndPwaTest extends TestCase
             ->component('Academic/Schedules')
             ->where('auth.user.isAdmin', true)
             ->where('auth.user.isTeacher', false)
+        );
+    }
+
+    public function test_parent_portal_provides_consistent_bill_fields_and_handles_empty_children(): void
+    {
+        $parent = User::factory()->create();
+        $parent->assignRole(RoleName::Parent->value);
+
+        $emptyResponse = $this->actingAs($parent)->get(route('portal.parent'));
+        $emptyResponse->assertOk();
+        $emptyResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Portal/ParentDashboard')
+            ->has('children', 0)
+            ->has('academicYear')
+        );
+
+        $studentUser = User::factory()->create();
+        $studentUser->assignRole(RoleName::Student->value);
+
+        StudentProfile::create([
+            'user_id' => $studentUser->id,
+            'parent_user_id' => $parent->id,
+            'nisn' => '0099887766',
+            'full_name' => 'Siswa Uji Wali',
+            'gender' => 'L',
+        ]);
+
+        $response = $this->actingAs($parent)->get(route('portal.parent'));
+        $response->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Portal/ParentDashboard')
+            ->has('children', 1)
+            ->has('children.0.bills.total_arrears')
+            ->has('children.0.bills.spp_amount')
+            ->has('children.0.bills.savings_balance')
+            ->has('children.0.bill_items')
         );
     }
 }

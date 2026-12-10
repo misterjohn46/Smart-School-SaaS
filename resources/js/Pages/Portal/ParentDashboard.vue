@@ -4,13 +4,24 @@ import { ref, computed } from 'vue';
 
 const props = defineProps({
     parent: Object,
-    children: Array,
+    children: {
+        type: Array,
+        default: () => [],
+    },
+    academicYear: {
+        type: String,
+        default: 'Tahun Ajaran Aktif',
+    },
     meetingInvitations: {
         type: Array,
         default: () => [],
     },
     flashStatus: String,
 });
+
+const showBillDetails = ref(false);
+
+const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
 
 const sendMeetingRsvp = (meetingId, status) => {
     router.post(route('portal.meetings.rsvp', meetingId), { status }, { preserveScroll: true });
@@ -34,10 +45,10 @@ const activeChild = computed(() => {
             <div class="max-w-lg mx-auto flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center font-bold text-white shadow-lg">
-                        {{ parent.name.charAt(0) }}
+                        {{ parent?.name?.charAt(0)?.toUpperCase() || 'W' }}
                     </div>
                     <div>
-                        <h1 class="text-sm font-bold text-white leading-tight">{{ parent.name }}</h1>
+                        <h1 class="text-sm font-bold text-white leading-tight">{{ parent?.name || 'Wali Murid' }}</h1>
                         <p class="text-xs text-rose-400 font-medium">Portal Wali Murid Terpadu</p>
                     </div>
                 </div>
@@ -91,13 +102,13 @@ const activeChild = computed(() => {
                                 <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                                     LIVE PRESENSI IOT
                                 </span>
-                                <span class="text-[11px] text-slate-400 font-mono">{{ activeChild.attendance_today.time }}</span>
+                                <span class="text-[11px] text-slate-400 font-mono">{{ activeChild.attendance_today?.time || '-' }}</span>
                             </div>
                             <h3 class="text-sm font-bold text-white mt-1">
-                                {{ activeChild.name }} telah hadir di sekolah
+                                {{ activeChild.name }} — {{ activeChild.attendance_today?.status || 'Belum Presensi' }}
                             </h3>
                             <p class="text-xs text-slate-300 mt-0.5">
-                                Terverifikasi via RFID di {{ activeChild.attendance_today.gate }} (UID: {{ activeChild.rfid_uid }}).
+                                {{ activeChild.attendance_today?.gate || 'Gerbang Utama Siswa' }} (UID: {{ activeChild.rfid_uid || '-' }}).
                             </p>
                         </div>
                     </div>
@@ -117,10 +128,12 @@ const activeChild = computed(() => {
                         </div>
                     </div>
 
-                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                    <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 flex-wrap">
                         <a
-                            :href="'https://wa.me/6281234567801?text=Halo%20Bpk/Ibu%20Wali%20Kelas%20dari%20' + activeChild.name"
+                            v-if="activeChild.homeroom_whatsapp"
+                            :href="'https://wa.me/' + activeChild.homeroom_whatsapp + '?text=' + encodeURIComponent('Halo Bpk/Ibu Wali Kelas dari ' + activeChild.name)"
                             target="_blank"
+                            rel="noopener"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold transition border border-emerald-500/30"
                         >
                             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -128,8 +141,9 @@ const activeChild = computed(() => {
                             </svg>
                             Hubungi Wali Kelas
                         </a>
+                        <span v-else class="text-xs text-slate-400">Nomor WA wali kelas belum tersedia</span>
 
-                        <span class="text-xs text-slate-400">Tahun Ajaran 2024/2025</span>
+                        <span class="text-xs text-slate-400">{{ academicYear }}</span>
                     </div>
                 </div>
 
@@ -143,25 +157,58 @@ const activeChild = computed(() => {
                             SPP & Keuangan Siswa
                         </h3>
                         <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                            {{ activeChild.bills.spp_status }}
+                            {{ activeChild.bills?.spp_status || 'Terdata' }}
                         </span>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3 pt-2">
                         <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-                            <span class="text-[10px] text-slate-400 block uppercase">Tagihan SPP Bulanan</span>
-                            <span class="text-base font-bold text-white">Rp {{ activeChild.bills.spp_amount.toLocaleString('id-ID') }}</span>
+                            <span class="text-[10px] text-slate-400 block uppercase">Total Tunggakan SPP</span>
+                            <span class="text-base font-bold text-white">Rp {{ formatRupiah(activeChild.bills?.total_arrears ?? activeChild.bills?.spp_amount) }}</span>
                         </div>
                         <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800">
                             <span class="text-[10px] text-slate-400 block uppercase">Saldo Tabungan Siswa</span>
-                            <span class="text-base font-bold text-amber-400">Rp {{ activeChild.bills.savings_balance.toLocaleString('id-ID') }}</span>
+                            <span class="text-base font-bold text-amber-400">Rp {{ formatRupiah(activeChild.bills?.savings_balance) }}</span>
                         </div>
                     </div>
 
                     <div class="mt-3 text-right">
-                        <button class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-md">
-                            Rincian Pembayaran & Invoice
+                        <button
+                            type="button"
+                            @click="showBillDetails = !showBillDetails"
+                            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition shadow-md"
+                        >
+                            {{ showBillDetails ? 'Tutup Rincian Tagihan' : 'Rincian Pembayaran & Invoice' }}
                         </button>
+                    </div>
+
+                    <div v-if="showBillDetails" class="mt-3 pt-3 border-t border-slate-800 space-y-2">
+                        <div v-if="activeChild.bill_items?.length" class="space-y-2">
+                            <div
+                                v-for="bill in activeChild.bill_items"
+                                :key="bill.id"
+                                class="p-3 rounded-xl bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                            >
+                                <div class="min-w-0">
+                                    <div class="font-semibold text-white truncate">{{ bill.title }}</div>
+                                    <div class="text-[11px] text-slate-400">
+                                        {{ bill.due_date ? `Jatuh tempo: ${bill.due_date}` : 'Tagihan sekolah' }}
+                                    </div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <div class="font-bold text-slate-100">Rp {{ formatRupiah(bill.remaining || bill.amount) }}</div>
+                                    <span
+                                        class="text-[10px] font-bold uppercase"
+                                        :class="bill.status === 'paid' ? 'text-emerald-400' : 'text-amber-400'"
+                                    >
+                                        {{ bill.status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-else class="p-3 rounded-xl bg-slate-950/40 border border-slate-800 text-xs text-slate-400">
+                            Belum ada catatan tagihan atau invoice untuk siswa ini.
+                        </div>
                     </div>
                 </div>
 
@@ -207,6 +254,13 @@ const activeChild = computed(() => {
                     </div>
                 </div>
             </template>
+
+            <div v-else class="rounded-2xl bg-slate-900/80 border border-slate-800 p-5 text-center space-y-2">
+                <p class="text-sm font-bold text-white">Belum Ada Data Putra/Putri Terhubung</p>
+                <p class="text-xs text-slate-400">
+                    Akun wali murid Anda belum dihubungkan dengan profil siswa. Silakan hubungi Tata Usaha / Admin sekolah untuk menautkan akun ke data siswa.
+                </p>
+            </div>
 
             <!-- 6. Undangan & Agenda Rapat Sekolah / Wali Murid -->
             <div class="rounded-2xl bg-slate-900/80 backdrop-blur-md p-4 border border-slate-800">

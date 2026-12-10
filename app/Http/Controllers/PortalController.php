@@ -139,25 +139,40 @@ class PortalController extends Controller
 
                 $unpaidBills = $child->bills->whereIn('status', ['unpaid', 'partial']);
                 $totalTunggakan = $unpaidBills->sum(fn ($b) => $b->remaining_amount);
+                $homeroomPhoneRaw = preg_replace('/\D+/', '', (string) ($child->classroom?->homeroomTeacher?->phone_number ?? ''));
+                $homeroomWhatsapp = $homeroomPhoneRaw !== ''
+                    ? (str_starts_with($homeroomPhoneRaw, '0') ? '62'.substr($homeroomPhoneRaw, 1) : $homeroomPhoneRaw)
+                    : null;
 
                 return [
                     'id' => $child->id,
                     'name' => $child->full_name,
                     'nisn' => $child->nisn,
-                    'classroom' => $child->classroom?->name ?? 'X - RPL 1',
-                    'homeroom_teacher' => $child->classroom?->homeroomTeacher?->name ?? 'Bpk. Ahmad Fauzi, S.Pd',
-                    'rfid_uid' => $child->rfid_uid,
+                    'classroom' => $child->classroom?->name ?? 'Belum Ditempatkan',
+                    'homeroom_teacher' => $child->classroom?->homeroomTeacher?->name ?? 'Belum Ditentukan',
+                    'homeroom_whatsapp' => $homeroomWhatsapp,
+                    'rfid_uid' => $child->rfid_uid ?? '-',
                     'attendance_today' => [
-                        'status' => $todayAttendance ? ucfirst($todayAttendance->status) : 'Hadir Tepat Waktu',
-                        'time' => $todayAttendance?->time_in ? date('H:i', strtotime($todayAttendance->time_in)).' WIB' : '06:48 WIB',
+                        'status' => $todayAttendance ? ucfirst($todayAttendance->status) : 'Belum Presensi',
+                        'time' => $todayAttendance?->time_in ? date('H:i', strtotime($todayAttendance->time_in)).' WIB' : '-',
                         'gate' => 'Gerbang Utama Siswa',
                     ],
                     'bills' => [
                         'spp_status' => $unpaidBills->isEmpty() ? 'Lunas (Bulan Berjalan)' : 'Ada '.$unpaidBills->count().' Tunggakan',
                         'total_arrears' => (float) $totalTunggakan,
-                        'savings_balance' => (float) ($child->wallet?->balance ?? 125000),
-                        'daily_limit' => (float) ($child->wallet?->daily_limit ?? 50000),
+                        'spp_amount' => (float) $totalTunggakan,
+                        'savings_balance' => (float) ($child->wallet?->balance ?? 0),
+                        'daily_limit' => (float) ($child->wallet?->daily_limit ?? 0),
                     ],
+                    'bill_items' => $child->bills->map(fn ($b) => [
+                        'id' => $b->id,
+                        'title' => $b->title,
+                        'amount' => (float) $b->amount,
+                        'paid_amount' => (float) $b->paid_amount,
+                        'remaining' => (float) $b->remaining_amount,
+                        'status' => $b->status,
+                        'due_date' => $b->due_date?->format('d M Y'),
+                    ])->values(),
                     'bk_notes' => $this->resolveStudentBkNotes($child, $activeYear),
                 ];
             });
@@ -192,9 +207,10 @@ class PortalController extends Controller
             'parent' => [
                 'name' => $user->name,
                 'email' => $user->email,
-                'phone' => $user->phone_number ?? '081234567890',
+                'phone' => $user->phone_number ?? '-',
             ],
             'children' => $children,
+            'academicYear' => $activeYear?->name ?? 'Tahun Ajaran Aktif',
             'meetingInvitations' => $meetingInvitations,
             'flashStatus' => $request->session()->get('status'),
         ]);
