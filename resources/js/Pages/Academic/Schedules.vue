@@ -36,39 +36,6 @@ const props = defineProps({
     },
 });
 
-// Menus navigasi Command Center
-const adminMenus = [
-    { isHeader: true, label: 'Operasional Sekolah' },
-    { label: 'Command Center', route: 'dashboard', icon: 'home' },
-    { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
-    { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },
-    { label: 'Presensi GPS & AI', route: 'attendance.gps.index', icon: 'location' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
-    { label: 'Dompet Digital Siswa', route: 'wallet.index', icon: 'wallet' },
-    { label: 'E-Kantin & Stand', route: 'canteen.index', icon: 'shopping-bag' },
-    { isHeader: true, label: 'Master Data Akademik' },
-    { label: 'Data Siswa & Rombel', route: 'academic.students.index', icon: 'users' },
-    { label: 'Data Guru & PTK', route: 'academic.teachers.index', icon: 'academic-cap' },
-    { label: 'Rombel (Kelas)', route: 'academic.classrooms.index', icon: 'rectangle-stack' },
-    { label: 'Mata Pelajaran', route: 'academic.subjects.index', icon: 'book-open' },
-];
-
-const teacherMenus = [
-    { label: 'Dashboard Guru', route: 'dashboard', icon: 'home' },
-    { label: 'Jadwal Mengajar', route: 'academic.schedules', icon: 'calendar' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document' },
-    { label: 'Materi & LMS', route: 'academic.learning.index', icon: 'book-open' },
-    { label: 'Penilaian Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
-    { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
-    { label: 'Tata Tertib Siswa', route: 'counseling.violations.index', icon: 'clipboard-check' },
-];
-
 const daysConfig = [
     { key: 'senin', label: 'Senin', iconBg: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' },
     { key: 'selasa', label: 'Selasa', iconBg: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
@@ -179,7 +146,7 @@ const printTimetable = () => {
 <template>
     <Head :title="currentViewMode === 'my_schedule' ? 'Jadwal Mengajar Saya - SIAKAD' : 'Jadwal Pelajaran Rombel - SIAKAD'" />
 
-    <AuthenticatedLayout :menus="canManage ? adminMenus : teacherMenus" :section-title="canManage ? 'Operasional Sekolah' : 'Navigasi Guru'">
+    <AuthenticatedLayout :section-title="canManage ? 'Operasional Sekolah' : 'Navigasi Guru'">
         <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto print:p-0">
 
             <!-- 1. Header & Mode Switcher -->

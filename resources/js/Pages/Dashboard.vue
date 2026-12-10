@@ -12,26 +12,13 @@ const props = defineProps({
     academicYear: String,
 });
 
-const menus = [
-    { label: 'Dashboard Guru', route: 'dashboard', icon: 'home' },
-    { label: 'Jadwal Mengajar', route: 'academic.schedules', icon: 'calendar' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document' },
-    { label: 'Materi & LMS', route: 'academic.learning.index', icon: 'book-open' },
-    { label: 'Penilaian Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
-    { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
-    { label: 'Tata Tertib Siswa', route: 'counseling.violations.index', icon: 'clipboard-check' },
-];
-
 const selectedTab = ref('schedule');
 </script>
 
 <template>
     <Head title="Dashboard Guru - SIAKAD & LMS Terpadu" />
 
-    <AuthenticatedLayout :menus="menus">
+    <AuthenticatedLayout>
         <!-- Main Content -->
         <div class="p-4 sm:p-6 lg:p-8 space-y-6">
             <!-- 1. Hero Welcome Banner -->

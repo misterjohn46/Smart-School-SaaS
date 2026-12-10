@@ -12,27 +12,6 @@ const props = defineProps({
 
 const page = usePage();
 
-// Navigasi Terpadu Administrator Sekolah
-const adminMenus = [
-    { isHeader: true, label: 'Operasional Sekolah' },
-    { label: 'Command Center', route: 'dashboard', icon: 'home' },
-    { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
-    { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
-    { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },
-    { label: 'Presensi GPS & AI', route: 'attendance.gps.index', icon: 'location' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
-    { label: 'Dompet Digital Siswa', route: 'wallet.index', icon: 'wallet' },
-    { label: 'E-Kantin & Stand', route: 'canteen.index', icon: 'shopping-bag' },
-    { isHeader: true, label: 'Master Data Akademik' },
-    { label: 'Data Siswa & Rombel', route: 'academic.students.index', icon: 'users' },
-    { label: 'Data Guru & PTK', route: 'academic.teachers.index', icon: 'academic-cap' },
-    { label: 'Rombel (Kelas)', route: 'academic.classrooms.index', icon: 'rectangle-stack' },
-    { label: 'Mata Pelajaran', route: 'academic.subjects.index', icon: 'book-open' },
-];
-
 // Reactive Filters
 const search = ref(props.filters.search || '');
 const classroomId = ref(props.filters.classroom_id || '');
@@ -186,7 +165,7 @@ const formatRupiah = (val) => {
 <template>
     <Head title="Master Data Siswa & Rombel - SIAKAD" />
 
-    <AuthenticatedLayout :menus="adminMenus" section-title="Master Data Akademik">
+    <AuthenticatedLayout section-title="Master Data Akademik">
         <div class="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
             
             <!-- 1. Executive Top Hero Header -->

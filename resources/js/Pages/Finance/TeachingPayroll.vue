@@ -237,7 +237,7 @@ function periodAction(action, confirmation) {
 </script>
 
 <template>
-    <Head title="Honorarium & Penggajian Guru" />
+    <Head title="Honor Guru (Per Datang & Per JP)" />
 
     <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <Sidebar sectionTitle="Operasional Sekolah" />
@@ -253,7 +253,7 @@ function periodAction(action, confirmation) {
                     </div>
                     <div class="min-w-0">
                         <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight truncate">
-                            Honorarium Guru (Per Datang &amp; Per JP)
+                            Honor Guru (Per Datang &amp; Per JP)
                         </h1>
                         <p class="text-xs text-slate-500 truncate">
                             {{ schoolInfo?.name }} &bull; Skema Aktif: <strong>{{ activeModeLabel }}</strong>

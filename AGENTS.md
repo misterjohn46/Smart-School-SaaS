@@ -41,11 +41,10 @@ Semua halaman admin/staf/guru baru **harus** memakai tema terang standar agar se
 
 ---
 
-## 3. Sinkronisasi Menu Sidebar
-Setiap menambahkan modul/halaman baru, wajib mendaftarkan tautannya secara serentak di semua file navigasi berikut:
-1. `resources/js/Components/Sidebar.vue` (`adminDefaultMenus`, dan `teacherMenus` jika guru boleh mengakses)
-2. `resources/js/Layouts/AuthenticatedLayout.vue` (`adminMenus`, dan `teacherMenus` jika relevan)
-3. `resources/js/Pages/Admin/SchoolDashboard.vue` (`adminMenus` jika termasuk modul utama admin)
+## 3. Menu Sidebar Terpusat (Single Source of Truth)
+Seluruh menu navigasi sekolah dipusatkan di **satu file**: `resources/js/config/menus.js` (`adminMenus` dan `teacherMenus`), yang otomatis dipakai oleh `Sidebar.vue` dan `AuthenticatedLayout.vue`.
+- Setiap menambahkan modul/halaman baru, cukup daftarkan tautannya di `resources/js/config/menus.js`.
+- **Dilarang keras** menduplikasi array `const adminMenus = [...]` di dalam file halaman (`resources/js/Pages/**`) lalu mengoper `:menus="adminMenus"` karena akan membuat urutan menu berubah-ubah atau hilang antar halaman. Cukup gunakan `<Sidebar sectionTitle="..." />` atau `<AuthenticatedLayout section-title="...">` tanpa prop `:menus` (kecuali panel Super Admin `/central/*`).
 
 ---
 

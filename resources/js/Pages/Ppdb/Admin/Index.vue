@@ -13,36 +13,6 @@ const props = defineProps({
     stats: Object,
 });
 
-// Admin Sidebar Navigation
-const adminMenus = [
-    { isHeader: true, label: 'Operasional Sekolah' },
-    { label: 'Command Center', route: 'dashboard', icon: 'home' },
-    { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document' },
-    { label: 'Materi & Tugas (LMS)', route: 'academic.learning.index', icon: 'book-open' },
-    { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
-    { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
-    { label: 'PPDB Murid Baru', route: 'academic.ppdb.index', icon: 'users' },
-    { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
-    { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
-    { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'Tata Tertib & BK', route: 'counseling.violations.index', icon: 'clipboard-check' },
-    { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },
-    { label: 'Radius GPS & Shift', route: 'attendance.settings.index', icon: 'location' },
-    { label: 'Presensi GPS & AI', route: 'attendance.gps.index', icon: 'location' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
-    { label: 'Dompet Digital Siswa', route: 'wallet.index', icon: 'wallet' },
-    { label: 'E-Kantin & Stand', route: 'canteen.index', icon: 'shopping-bag' },
-    { isHeader: true, label: 'Master Data Akademik' },
-    { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },
-    { label: 'Program Keahlian (Jurusan)', route: 'academic.departments.index', icon: 'academic-cap' },
-    { label: 'Data Siswa & Rombel', route: 'academic.students.index', icon: 'users' },
-    { label: 'Data Guru & PTK', route: 'academic.teachers.index', icon: 'academic-cap' },
-    { label: 'Rombel (Kelas)', route: 'academic.classrooms.index', icon: 'rectangle-stack' },
-    { label: 'Mata Pelajaran', route: 'academic.subjects.index', icon: 'book-open' },
-];
-
 const activeTab = ref('registrations'); // 'registrations' | 'batches'
 
 // Filter state
@@ -260,7 +230,7 @@ const copyCredentials = (cred) => {
 <template>
     <Head title="Manajemen PPDB Online & Calon Siswa Baru" />
 
-    <AuthenticatedLayout :menus="adminMenus" section-title="Sistem Sekolah">
+    <AuthenticatedLayout section-title="Operasional Sekolah">
         <div class="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
             <!-- Header Section -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

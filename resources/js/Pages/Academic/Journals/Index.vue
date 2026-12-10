@@ -46,30 +46,6 @@ const props = defineProps({
 
 const page = usePage();
 
-// Navigasi Terpadu Administrator & Guru
-const adminMenus = [
-    { isHeader: true, label: 'Operasional Sekolah' },
-    { label: 'Command Center', route: 'dashboard', icon: 'home' },
-    { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document' },
-    { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
-    { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
-    { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },
-    { label: 'Presensi GPS & AI', route: 'attendance.gps.index', icon: 'location' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
-    { label: 'Dompet Digital Siswa', route: 'wallet.index', icon: 'wallet' },
-    { label: 'E-Kantin & Stand', route: 'canteen.index', icon: 'shopping-bag' },
-    { isHeader: true, label: 'Master Data Akademik' },
-    { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },
-    { label: 'Program Keahlian (Jurusan)', route: 'academic.departments.index', icon: 'academic-cap' },
-    { label: 'Data Siswa & Rombel', route: 'academic.students.index', icon: 'users' },
-    { label: 'Data Guru & PTK', route: 'academic.teachers.index', icon: 'academic-cap' },
-    { label: 'Rombel (Kelas)', route: 'academic.classrooms.index', icon: 'rectangle-stack' },
-    { label: 'Mata Pelajaran', route: 'academic.subjects.index', icon: 'book-open' },
-];
-
 // Tab Utama: 'journals' | 'curriculum' | 'progress'
 const activeTab = ref('journals');
 
@@ -681,7 +657,7 @@ const getKktpBadge = (status) => {
 
     <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <!-- Sidebar Terpadu -->
-        <Sidebar :menus="adminMenus" sectionTitle="Operasional Sekolah" />
+        <Sidebar sectionTitle="Operasional Sekolah" />
 
         <!-- Konten Utama -->
         <div class="flex-1 lg:pl-64 flex flex-col min-w-0">

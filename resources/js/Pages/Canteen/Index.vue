@@ -30,30 +30,6 @@ const props = defineProps({
 
 const activeTab = ref(props.canManage ? 'manage' : 'marketplace');
 
-const adminMenus = [
-    { isHeader: true, label: 'Operasional Sekolah' },
-    { label: 'Command Center', route: 'dashboard', icon: 'home' },
-    { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document' },
-    { label: 'Materi & Tugas (LMS)', route: 'academic.learning.index', icon: 'book-open' },
-    { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
-    { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
-    { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
-    { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
-    { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },
-    { label: 'Presensi GPS & AI', route: 'attendance.gps.index', icon: 'location' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
-    { label: 'Dompet Digital Siswa', route: 'wallet.index', icon: 'wallet' },
-    { label: 'E-Kantin & Stand', route: 'canteen.index', icon: 'shopping-bag' },
-    { isHeader: true, label: 'Master Data Akademik' },
-    { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },
-    { label: 'Program Keahlian (Jurusan)', route: 'academic.departments.index', icon: 'academic-cap' },
-    { label: 'Data Siswa & Rombel', route: 'academic.students.index', icon: 'users' },
-    { label: 'Data Guru & PTK', route: 'academic.teachers.index', icon: 'academic-cap' },
-    { label: 'Rombel (Kelas)', route: 'academic.classrooms.index', icon: 'rectangle-stack' },
-    { label: 'Mata Pelajaran', route: 'academic.subjects.index', icon: 'book-open' },
-];
-
 // ==================== MARKETPLACE STATE ====================
 const selectedStandId = ref(props.stands?.[0]?.id || null);
 const selectedCategory = ref('all');
@@ -311,7 +287,7 @@ const deleteMenu = (menu) => {
     <Head title="E-Kantin Sekolah - Jajanan Sehat & Manajemen Stand" />
 
     <div class="min-h-screen bg-slate-950 font-sans text-slate-100 flex">
-        <Sidebar v-if="canManage" :menus="adminMenus" sectionTitle="Operasional Sekolah" />
+        <Sidebar v-if="canManage" sectionTitle="Operasional Sekolah" />
 
         <div :class="['flex-1 flex flex-col min-w-0 pb-28', canManage ? 'lg:pl-64' : '']">
             <!-- Top Header Navigation -->
