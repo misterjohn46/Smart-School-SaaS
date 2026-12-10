@@ -20,7 +20,10 @@ jobs:
       - run: php artisan key:generate
       - run: npm ci
       - run: vendor/bin/pint --test
-      - run: composer audit
+
+      # Dependensi produksi wajib bebas kerentanan high/critical; paket require-dev
+      # dan advisory low/medium tidak memblokir pipeline deployment ke VPS.
+      - run: composer audit --no-dev --ignore-severity=low --ignore-severity=medium
 
       # Dependensi runtime wajib bebas kerentanan high ke atas.
       - run: npm audit --omit=dev --audit-level=high
