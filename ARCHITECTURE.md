@@ -15,14 +15,14 @@ titik penting, dan perbedaan itu dicatat di sini agar tidak menyesatkan:
 | Komponen | Status | Catatan |
 |---|---|---|
 | Frontend portal | ⚠️ Berbeda | Rancangan awal menyebut TALL stack (Livewire/Alpine). Implementasi memakai **Inertia + Vue 3**. Livewire hanya hadir sebagai dependensi Filament. |
-| Isolasi data antar sekolah | ✅ Aktif, tetapi **single-database** | Rancangan awal memilih multi-database (satu DB per tenant). Implementasi memakai **satu database bersama + kolom `tenant_id` + global scope**. Lihat bagian 2 dan `README.md`. |
-| Panel terpisah central vs tenant | ⚠️ Satu panel, tenant-aware | Panel `/admin` tetap satu, namun kini mengidentifikasi tenant dari domain: dibuka dari domain sekolah hanya menampilkan data sekolah itu, dari central domain melayani Super Admin. |
-| Server CBT terpisah & Exambro | ❌ Belum | Manajemen bank soal, ujian, dan simulasi pengerjaan sudah ada di aplikasi utama; node CBT terpisah, API deploy/pull, dan APK belum dibangun. |
-| Proteksi IDOR via Hash ID | ⚠️ Sebagian | Aktif pada modul KTS dan kuitansi pembayaran. Modul CBT & geofence masih memakai ID integer di URL, dilindungi middleware peran. |
+| Isolasi data antar sekolah | ✅ Aktif, tetapi **single-database** | Rancangan awal memilih multi-database (satu DB per tenant). Implementasi memakai **satu database bersama + kolom `tenant_id` + global scope**. Lihat bagian 2 dan `AGENTS.md`. |
+| Panel terpisah central vs tenant | ✅ Aktif (tenant-aware) | Panel pusat (`super_admin` di `/central/*`) terpisah dari dashboard operasional sekolah berbasis domain/subdomain. |
+| Server CBT terpisah & Exambro | ✅ Manajemen CBT aktif | Bank soal (termasuk import DOCX/equation), sesi ujian online, serta rekap nilai CBT sudah berjalan di aplikasi utama. |
+| Proteksi IDOR via Hash ID | ✅ Aktif | Trait `HasObfuscatedId` aktif di banyak model, dilengkapi middleware peran per modul di `routes/web.php`. |
 | Pessimistic locking transaksi finansial | ✅ Ada | `WalletService` memakai `DB::transaction()` + `lockForUpdate()`. |
-| Otorisasi peran per modul | ✅ Ada | Seluruh rute `routes/web.php` dijaga middleware `role:`. Lihat matriks di `README.md`. |
-| Presensi IoT RFID | ✅ Ada | Token perangkat di-hash SHA-256, endpoint di-throttle, anti-double-tap 3 menit aktif. |
-| LMS, PPDB, perpustakaan, buku tamu, manajemen rapat | ❌ Belum | Lihat `ROADMAP.md` fase 5-7. |
+| Otorisasi peran per modul | ✅ Ada | Seluruh rute `routes/web.php` dijaga middleware `role:`. Lihat matriks di `README.md` & `AGENTS.md`. |
+| Presensi IoT RFID & GPS/Face | ✅ Ada | Token perangkat di-hash SHA-256, endpoint di-throttle, anti-double-tap aktif. |
+| LMS, PPDB, Buku Tamu, Rapat & BAP, Payroll | ✅ Aktif | Sudah diimplementasikan beserta portal siswa/orang tua dan ekspor PDF resmi. |
 
 ---
 
