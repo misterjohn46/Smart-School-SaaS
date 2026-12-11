@@ -160,7 +160,7 @@ class SchoolMeetingTest extends TestCase
             ->firstOrFail();
 
         $this->assertNotNull($attendance->signed_at);
-        $this->assertEquals($dummySignature, $attendance->signature);
+        $this->assertStringStartsWith('data:image/webp;base64,', $attendance->signature);
     }
 
     public function test_can_upload_meeting_documentation_photo(): void

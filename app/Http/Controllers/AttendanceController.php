@@ -8,6 +8,7 @@ use App\Models\Attendance;
 use App\Models\AttendanceLeave;
 use App\Models\SchoolGeofence;
 use App\Services\AttendanceService;
+use App\Services\WebpImage;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,7 +74,7 @@ class AttendanceController extends Controller
         $user = $request->user();
         $lat = (float) $request->input('latitude');
         $lng = (float) $request->input('longitude');
-        $photo = $request->input('photo');
+        $photo = WebpImage::dataUrl($request->input('photo'), 'photo');
 
         $result = $this->attendanceService->recordGpsAttendance($user, $lat, $lng, $photo);
 

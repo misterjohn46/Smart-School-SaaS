@@ -10,6 +10,7 @@ use App\Models\SchoolMeeting;
 use App\Models\StudentProfile;
 use App\Models\User;
 use App\Rules\TenantExists;
+use App\Services\WebpImage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -345,7 +346,7 @@ class MeetingController extends Controller
                 'participant_role' => $user->roles->first()?->name === 'guru' ? 'Guru Pengajar' : 'Tenaga Pendidik',
                 'status' => $validated['status'],
                 'notes' => $validated['notes'] ?? null,
-                'signature' => $validated['signature'] ?? null,
+                'signature' => WebpImage::dataUrl($validated['signature'] ?? null, 'signature'),
                 'signed_at' => Carbon::now(),
             ]
         );
@@ -397,11 +398,11 @@ class MeetingController extends Controller
         $meeting = $this->resolveMeeting($id);
 
         $request->validate([
-            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         $file = $request->file('photo');
-        $path = $file->store('meetings/photos/'.$meeting->id, 'local');
+        $path = WebpImage::storeUpload($file, 'meetings/photos/'.$meeting->id, 'local', 'photo');
 
         $photos = $meeting->photos ?? [];
         $photos[] = $path;
@@ -476,7 +477,7 @@ class MeetingController extends Controller
             $attendance->update([
                 'status' => $validated['status'],
                 'notes' => $validated['notes'] ?? $attendance->notes,
-                'signature' => $validated['signature'] ?? $attendance->signature,
+                'signature' => WebpImage::dataUrl($validated['signature'] ?? null, 'signature') ?? $attendance->signature,
                 'signed_at' => Carbon::now(),
             ]);
 
@@ -490,7 +491,7 @@ class MeetingController extends Controller
                 'participant_role' => ! empty($validated['participant_role']) ? trim($validated['participant_role']) : 'Tamu / Wali Murid',
                 'status' => $validated['status'],
                 'notes' => $validated['notes'] ?? null,
-                'signature' => $validated['signature'] ?? null,
+                'signature' => WebpImage::dataUrl($validated['signature'] ?? null, 'signature'),
                 'signed_at' => Carbon::now(),
             ]);
         }

@@ -12,6 +12,7 @@ use App\Models\SchoolWebsite;
 use App\Models\StudentProfile;
 use App\Models\TeacherProfile;
 use App\Models\Tenant;
+use App\Services\WebpImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -264,18 +265,20 @@ class SchoolWebsiteController extends Controller
             'principal_photo' => ['column' => 'principal_photo_path', 'folder' => 'website/principals'],
         ];
 
+        $oldPaths = [];
         foreach ($imageMap as $input => $meta) {
             if ($request->hasFile($input)) {
                 $oldPath = $website->{$meta['column']};
-                if (is_string($oldPath) && $oldPath !== '' && Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
+                if (is_string($oldPath) && $oldPath !== '') {
+                    $oldPaths[] = $oldPath;
                 }
-                $data[$meta['column']] = $request->file($input)->store($meta['folder'], 'public');
+                $data[$meta['column']] = WebpImage::storeUpload($request->file($input), $meta['folder'], 'public', $input);
             }
         }
 
         $website->fill($data);
         $website->save();
+        Storage::disk('public')->delete($oldPaths);
 
         return back()->with('status', 'Profil website sekolah berhasil diperbarui!');
     }
@@ -289,7 +292,7 @@ class SchoolWebsiteController extends Controller
 
         $coverPath = null;
         if ($request->hasFile('cover_image')) {
-            $coverPath = $request->file('cover_image')->store('website/news', 'public');
+            $coverPath = WebpImage::storeUpload($request->file('cover_image'), 'website/news', 'public', 'cover_image');
         }
 
         $isPublished = (bool) ($validated['is_published'] ?? true);
@@ -322,12 +325,10 @@ class SchoolWebsiteController extends Controller
         $post = SchoolAnnouncement::findOrFail($id);
         $validated = $this->validatePost($request);
 
-        $coverPath = $post->cover_image;
+        $oldCoverPath = $post->cover_image;
+        $coverPath = $oldCoverPath;
         if ($request->hasFile('cover_image')) {
-            if (is_string($coverPath) && $coverPath !== '' && Storage::disk('public')->exists($coverPath)) {
-                Storage::disk('public')->delete($coverPath);
-            }
-            $coverPath = $request->file('cover_image')->store('website/news', 'public');
+            $coverPath = WebpImage::storeUpload($request->file('cover_image'), 'website/news', 'public', 'cover_image');
         }
 
         $isPublished = (bool) ($validated['is_published'] ?? true);
@@ -351,6 +352,10 @@ class SchoolWebsiteController extends Controller
             'is_published' => $isPublished,
             'published_at' => $isPublished ? ($post->published_at ?? now()) : null,
         ]);
+
+        if ($oldCoverPath && $oldCoverPath !== $coverPath) {
+            Storage::disk('public')->delete($oldCoverPath);
+        }
 
         return back()->with('status', "Publikasi '{$post->title}' berhasil diperbarui!");
     }

@@ -13,6 +13,7 @@ use App\Models\StudentProfile;
 use App\Models\StudentWallet;
 use App\Models\User;
 use App\Rules\TenantExists;
+use App\Services\WebpImage;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -128,10 +129,10 @@ class PpdbController extends Controller
             'parent_income' => ['nullable', 'string', 'max:50'],
 
             // Berkas Uploaded (Optional / Formats)
-            'doc_photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:3072'],
-            'doc_kk' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
-            'doc_akta' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
-            'doc_ijazah' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
+            'doc_photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+            'doc_kk' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'doc_akta' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
+            'doc_ijazah' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
         ]);
 
         $batch = PpdbBatch::findOrFail($validated['ppdb_batch_id']);
@@ -161,7 +162,7 @@ class PpdbController extends Controller
         foreach ($uploadPaths as $inputKey => $docKey) {
             if ($request->hasFile($inputKey)) {
                 $file = $request->file($inputKey);
-                $path = $file->store('ppdb/documents/'.$registrationNumber, 'local');
+                $path = WebpImage::storeUpload($file, 'ppdb/documents/'.$registrationNumber, 'local', $inputKey, allowPdf: true);
                 $documents[$docKey] = $path;
             }
         }

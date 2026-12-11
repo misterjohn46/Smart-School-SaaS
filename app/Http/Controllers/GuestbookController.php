@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\SchoolGuestbookEntry;
 use App\Models\User;
+use App\Services\WebpImage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -301,7 +302,7 @@ class GuestbookController extends Controller
 
         $photoPath = null;
         if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('guestbook/photos', 'local');
+            $photoPath = WebpImage::storeUpload($request->file('photo'), 'guestbook/photos', 'local', 'photo');
         } elseif (! empty($validated['photo_data'])) {
             $photoPath = $this->storeBase64Photo($validated['photo_data']);
         }
@@ -319,7 +320,7 @@ class GuestbookController extends Controller
             'purpose' => trim($validated['purpose']),
             'badge_number' => $validated['badge_number'] ?? null,
             'photo_path' => $photoPath,
-            'signature' => $signature ?: null,
+            'signature' => WebpImage::dataUrl($signature, 'signature'),
             'status' => 'checked_in',
             'checked_in_at' => now(),
             'recorded_by_user_id' => $recordedByUserId,
@@ -332,24 +333,14 @@ class GuestbookController extends Controller
      */
     private function storeBase64Photo(string $dataUrl): string
     {
-        if (! preg_match('/^data:image\/(png|jpe?g|webp);base64,(.+)$/', $dataUrl, $matches)) {
-            throw ValidationException::withMessages([
-                'photo_data' => 'Format foto kamera harus berupa PNG, JPG, atau WEBP.',
-            ]);
-        }
-
-        $binary = base64_decode($matches[2], true);
-        if ($binary === false || strlen($binary) > 3 * 1024 * 1024) {
+        $binary = WebpImage::decodeDataUrl($dataUrl, 'photo_data');
+        if (strlen($binary) > 3 * 1024 * 1024) {
             throw ValidationException::withMessages([
                 'photo_data' => 'Data foto kamera tidak valid atau melebihi batas 3 MB.',
             ]);
         }
 
-        $ext = $matches[1] === 'jpeg' ? 'jpg' : $matches[1];
-        $path = 'guestbook/photos/'.now()->format('Ymd').'_'.Str::random(16).'.'.$ext;
-        Storage::disk('local')->put($path, $binary);
-
-        return $path;
+        return WebpImage::store($binary, 'guestbook/photos', 'local', 'photo_data');
     }
 
     /**

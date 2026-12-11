@@ -10,6 +10,7 @@ use App\Models\SchoolWebsite;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -102,6 +103,33 @@ class SchoolWebsiteAndNewsTest extends TestCase
             ->where('website.hero_image_url', $bannerUrl));
         $this->get($base.$logoUrl)->assertOk()->assertStreamedContent('school logo');
         $this->get($base.$bannerUrl)->assertOk()->assertStreamedContent('school banner');
+    }
+
+    public function test_school_profile_upload_stores_and_serves_real_webp_images(): void
+    {
+        tenancy()->initialize($this->schoolA);
+        Storage::fake('public');
+        $base = 'http://alpha.sch.id';
+        $endpoint = $base.'/academic/website/profile';
+        $payload = [
+            'school_name' => $this->schoolA->school_name,
+            'logo' => UploadedFile::fake()->image('logo.png'),
+            'hero_image' => UploadedFile::fake()->image('banner.jpg'),
+        ];
+
+        $this->actingAs(User::factory()->create()->assignRole('siswa'))->post($endpoint, $payload)->assertForbidden();
+        $this->actingAs($this->adminOf($this->schoolA))->post($endpoint, $payload)
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $website = SchoolWebsite::firstOrFail();
+        foreach ([$website->logo_path, $website->hero_image_path] as $path) {
+            $this->assertStringEndsWith('.webp', $path);
+            $image = Storage::disk('public')->get($path);
+            $this->assertStringStartsWith('RIFF', $image);
+            $this->assertSame('WEBP', substr($image, 8, 4));
+            $this->get($base.'/school-media/image?file='.rawurlencode($path))
+                ->assertOk()->assertHeader('Content-Type', 'image/webp');
+        }
     }
 
     public function test_custom_domain_serves_isolated_school_landing_page_with_public_news(): void

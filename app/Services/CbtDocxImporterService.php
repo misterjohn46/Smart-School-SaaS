@@ -10,7 +10,6 @@ use DOMElement;
 use DOMXPath;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use ZipArchive;
 
 class CbtDocxImporterService
@@ -233,11 +232,7 @@ class CbtDocxImporterService
                     $imageBinary = $zip->getFromName($zipEntryName);
 
                     if ($imageBinary) {
-                        $ext = strtolower(pathinfo($target, PATHINFO_EXTENSION) ?: 'png');
-                        $fileName = 'cbt_'.Str::uuid()->toString().'.'.$ext;
-                        Storage::disk('public')->put('cbt_questions/'.$fileName, $imageBinary);
-
-                        $imageUrl = '/storage/cbt_questions/'.$fileName;
+                        $imageUrl = '/storage/'.WebpImage::store($imageBinary, 'cbt_questions', 'public', 'file');
                         $pHtml .= '<div class="my-3 text-center"><img src="'.$imageUrl.'" alt="Gambar Soal" class="max-h-80 max-w-full rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 mx-auto inline-block object-contain" /></div>';
                         $hasImage = true;
                     }

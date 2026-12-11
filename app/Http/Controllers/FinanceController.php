@@ -16,6 +16,7 @@ use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
 use App\Services\FinanceService;
 use App\Services\MidtransService;
+use App\Services\WebpImage;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -237,7 +238,7 @@ class FinanceController extends Controller
             'bill_id' => 'required|integer|min:1',
             'amount' => 'required|numeric|min:1000',
             'reference_number' => 'required|string|max:100',
-            'proof_file' => 'required|file|mimes:jpeg,png,jpg,pdf|max:3072',
+            'proof_file' => 'required|file|mimes:jpeg,png,jpg,webp,pdf|max:3072',
             'notes' => 'nullable|string|max:255',
         ]);
 
@@ -260,7 +261,7 @@ class FinanceController extends Controller
         // Disimpan di disk `secure`, bukan `public` maupun `local`. Bukti transfer
         // memuat data rekening dan identitas sehingga tidak boleh dapat diakses lewat
         // URL publik (/storage/...) tanpa pemeriksaan peran / kepemilikan.
-        $filePath = $request->file('proof_file')->store('payment_proofs', self::PROOF_DISK);
+        $filePath = WebpImage::storeUpload($request->file('proof_file'), 'payment_proofs', self::PROOF_DISK, 'proof_file', allowPdf: true);
 
         $this->financeService->processPayment(
             $studentProfile->id,
