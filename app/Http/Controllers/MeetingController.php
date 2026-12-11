@@ -9,6 +9,7 @@ use App\Models\MeetingAttendance;
 use App\Models\SchoolMeeting;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Rules\TenantExists;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -360,7 +361,7 @@ class MeetingController extends Controller
         $meeting = $this->resolveMeeting($id);
 
         $validated = $request->validate([
-            'user_id' => ['nullable', 'exists:users,id'],
+            'user_id' => ['nullable', TenantExists::make('users')],
             'participant_name' => ['required', 'string', 'max:150'],
             'participant_role' => ['nullable', 'string', 'max:100'],
             'status' => ['required', 'in:hadir,izin,sakit,alpa'],

@@ -9,6 +9,7 @@ use App\Models\Classroom;
 use App\Models\LessonAttendance;
 use App\Models\LessonSchedule;
 use App\Models\StudentProfile;
+use App\Rules\TenantExists;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -182,11 +183,11 @@ class ClassroomAttendanceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'classroom_id' => ['required', 'exists:classrooms,id'],
-            'lesson_schedule_id' => ['nullable', 'exists:lesson_schedules,id'],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
+            'lesson_schedule_id' => ['nullable', TenantExists::make('lesson_schedules')],
             'date' => ['required', 'date'],
             'attendances' => ['required', 'array'],
-            'attendances.*.student_user_id' => ['required', 'exists:users,id'],
+            'attendances.*.student_user_id' => ['required', TenantExists::make('users')],
             'attendances.*.status' => ['required', 'in:hadir,terlambat,izin,sakit,alpa'],
             'attendances.*.notes' => ['nullable', 'string', 'max:255'],
         ]);

@@ -10,6 +10,7 @@ use App\Models\StudentGrade;
 use App\Models\StudentProfile;
 use App\Models\StudentReportRemark;
 use App\Models\Subject;
+use App\Rules\TenantExists;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -166,9 +167,9 @@ class AcademicReportController extends Controller
     public function storeRemark(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
-            'classroom_id' => ['required', 'exists:classrooms,id'],
-            'student_profile_id' => ['required', 'exists:student_profiles,id'],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
+            'student_profile_id' => ['required', TenantExists::make('student_profiles')],
             'attendance_sick' => ['nullable', 'integer', 'min:0'],
             'attendance_permission' => ['nullable', 'integer', 'min:0'],
             'attendance_unexcused' => ['nullable', 'integer', 'min:0'],

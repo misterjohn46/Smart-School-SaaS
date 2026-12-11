@@ -15,6 +15,7 @@ use App\Models\LessonSchedule;
 use App\Models\Subject;
 use App\Models\TeachingJournal;
 use App\Models\User;
+use App\Rules\TenantExists;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -577,7 +578,7 @@ class TeachingJournalController extends Controller
     {
         $validated = $request->validate([
             'ordered_ids' => ['required', 'array', 'min:1'],
-            'ordered_ids.*' => ['integer', 'exists:learning_objectives,id'],
+            'ordered_ids.*' => ['integer', TenantExists::make('learning_objectives')],
         ]);
 
         DB::transaction(function () use ($validated): void {
@@ -599,12 +600,12 @@ class TeachingJournalController extends Controller
     private function validateJournalPayload(Request $request): array
     {
         return $request->validate([
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
-            'classroom_id' => ['required', 'exists:classrooms,id'],
-            'subject_id' => ['required', 'exists:subjects,id'],
-            'teacher_user_id' => ['nullable', 'exists:users,id'],
-            'lesson_schedule_id' => ['nullable', 'exists:lesson_schedules,id'],
-            'learning_material_id' => ['nullable', 'exists:learning_materials,id'],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
+            'subject_id' => ['required', TenantExists::make('subjects')],
+            'teacher_user_id' => ['nullable', TenantExists::make('users')],
+            'lesson_schedule_id' => ['nullable', TenantExists::make('lesson_schedules')],
+            'learning_material_id' => ['nullable', TenantExists::make('learning_materials')],
             'date' => ['required', 'date'],
             'time_slot' => ['nullable', 'string', 'max:50'],
             'meeting_number' => ['nullable', 'integer', 'min:1', 'max:200'],
@@ -623,7 +624,7 @@ class TeachingJournalController extends Controller
             'status' => ['required', 'in:terlaksana,tugas_mandiri,pengganti,daring'],
             'substitute_teacher_name' => ['nullable', 'string', 'max:100'],
             'learning_objective_ids' => ['nullable', 'array'],
-            'learning_objective_ids.*' => ['integer', 'exists:learning_objectives,id'],
+            'learning_objective_ids.*' => ['integer', TenantExists::make('learning_objectives')],
         ]);
     }
 
@@ -635,7 +636,7 @@ class TeachingJournalController extends Controller
     private function validateOutcomePayload(Request $request): array
     {
         return $request->validate([
-            'subject_id' => ['required', 'exists:subjects,id'],
+            'subject_id' => ['required', TenantExists::make('subjects')],
             'phase' => ['required', 'in:A,B,C,D,E,F'],
             'code' => ['required', 'string', 'max:30'],
             'element' => ['required', 'string', 'max:150'],
@@ -651,10 +652,10 @@ class TeachingJournalController extends Controller
     private function validateObjectivePayload(Request $request): array
     {
         return $request->validate([
-            'curriculum_outcome_id' => ['nullable', 'exists:curriculum_outcomes,id'],
-            'academic_year_id' => ['nullable', 'exists:academic_years,id'],
-            'subject_id' => ['required', 'exists:subjects,id'],
-            'grade_level_id' => ['nullable', 'exists:grade_levels,id'],
+            'curriculum_outcome_id' => ['nullable', TenantExists::make('curriculum_outcomes')],
+            'academic_year_id' => ['nullable', TenantExists::make('academic_years')],
+            'subject_id' => ['required', TenantExists::make('subjects')],
+            'grade_level_id' => ['nullable', TenantExists::make('grade_levels')],
             'semester' => ['required', 'in:ganjil,genap'],
             'code' => ['required', 'string', 'max:30'],
             'description' => ['required', 'string'],

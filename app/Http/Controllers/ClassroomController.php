@@ -10,6 +10,7 @@ use App\Models\Department;
 use App\Models\GradeLevel;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Rules\TenantExists;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -129,10 +130,10 @@ class ClassroomController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
-            'grade_level_id' => ['required', 'exists:grade_levels,id'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'homeroom_teacher_id' => ['nullable', 'exists:users,id'],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
+            'grade_level_id' => ['required', TenantExists::make('grade_levels')],
+            'department_id' => ['nullable', TenantExists::make('departments')],
+            'homeroom_teacher_id' => ['nullable', TenantExists::make('users')],
             'capacity' => ['required', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -150,10 +151,10 @@ class ClassroomController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
-            'grade_level_id' => ['required', 'exists:grade_levels,id'],
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'homeroom_teacher_id' => ['nullable', 'exists:users,id'],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
+            'grade_level_id' => ['required', TenantExists::make('grade_levels')],
+            'department_id' => ['nullable', TenantExists::make('departments')],
+            'homeroom_teacher_id' => ['nullable', TenantExists::make('users')],
             'capacity' => ['required', 'integer', 'min:1', 'max:100'],
         ]);
 

@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\StudentProfile;
 use App\Models\StudentWallet;
+use App\Rules\TenantExists;
 use App\Services\WalletService;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -84,7 +85,7 @@ class WalletController extends Controller
     public function topup(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'wallet_id' => 'required|integer|exists:student_wallets,id',
+            'wallet_id' => ['required', 'integer', TenantExists::make('student_wallets')],
             'amount' => 'required|numeric|min:5000',
             'description' => 'nullable|string|max:255',
         ]);
@@ -116,7 +117,7 @@ class WalletController extends Controller
     public function withdraw(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'wallet_id' => 'required|integer|exists:student_wallets,id',
+            'wallet_id' => ['required', 'integer', TenantExists::make('student_wallets')],
             'amount' => 'required|numeric|min:5000',
             'pin' => 'required|string|size:6',
             'description' => 'nullable|string|max:255',

@@ -8,6 +8,7 @@ use App\Models\CanteenMenu;
 use App\Models\CanteenOrder;
 use App\Models\CanteenStand;
 use App\Models\StudentProfile;
+use App\Rules\TenantExists;
 use App\Services\CanteenService;
 use App\Services\WalletService;
 use Exception;
@@ -190,10 +191,10 @@ class CanteenController extends Controller
     public function storeOrder(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'canteen_stand_id' => 'required|integer|exists:canteen_stands,id',
-            'student_profile_id' => 'nullable|integer|exists:student_profiles,id',
+            'canteen_stand_id' => ['required', 'integer', TenantExists::make('canteen_stands')],
+            'student_profile_id' => ['nullable', 'integer', TenantExists::make('student_profiles')],
             'items' => 'required|array|min:1',
-            'items.*.menu_id' => 'required|integer|exists:canteen_menus,id',
+            'items.*.menu_id' => ['required', 'integer', TenantExists::make('canteen_menus')],
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.special_request' => 'nullable|string|max:100',
             'payment_method' => 'required|in:wallet,cash',
@@ -339,7 +340,7 @@ class CanteenController extends Controller
     public function storeMenu(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'canteen_stand_id' => ['required', 'integer', 'exists:canteen_stands,id'],
+            'canteen_stand_id' => ['required', 'integer', TenantExists::make('canteen_stands')],
             'name' => ['required', 'string', 'max:100'],
             'category' => ['required', 'in:food,drink,snack,dessert'],
             'price' => ['required', 'numeric', 'min:0'],
@@ -373,7 +374,7 @@ class CanteenController extends Controller
         $menu = CanteenMenu::findOrFail($id);
 
         $validated = $request->validate([
-            'canteen_stand_id' => ['required', 'integer', 'exists:canteen_stands,id'],
+            'canteen_stand_id' => ['required', 'integer', TenantExists::make('canteen_stands')],
             'name' => ['required', 'string', 'max:100'],
             'category' => ['required', 'in:food,drink,snack,dessert'],
             'price' => ['required', 'numeric', 'min:0'],

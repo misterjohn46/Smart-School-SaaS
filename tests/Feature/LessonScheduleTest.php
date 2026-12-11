@@ -338,4 +338,21 @@ class LessonScheduleTest extends TestCase
             ->where('classrooms.0.id', $this->classroom->id)
         );
     }
+
+    public function test_empty_lesson_schedule_renders_clean_empty_state_without_mockup_data(): void
+    {
+        $response = $this->actingAs($this->schoolAdmin)->get(route('academic.schedules'));
+
+        $response->assertOk();
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Academic/Schedules')
+            ->where('isMockup', false)
+            ->where('schedules.senin', [])
+            ->where('schedules.selasa', [])
+            ->where('schedules.rabu', [])
+            ->where('schedules.kamis', [])
+            ->where('schedules.jumat', [])
+            ->where('schedules.sabtu', [])
+        );
+    }
 }

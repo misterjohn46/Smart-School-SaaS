@@ -9,6 +9,7 @@ use App\Models\Classroom;
 use App\Models\StudentGrade;
 use App\Models\StudentProfile;
 use App\Models\Subject;
+use App\Rules\TenantExists;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -124,11 +125,11 @@ class GradeController extends Controller
     public function batchStoreOrUpdate(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
-            'classroom_id' => ['required', 'exists:classrooms,id'],
-            'subject_id' => ['required', 'exists:subjects,id'],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
+            'subject_id' => ['required', TenantExists::make('subjects')],
             'grades' => ['required', 'array', 'min:1'],
-            'grades.*.student_id' => ['required', 'exists:student_profiles,id'],
+            'grades.*.student_id' => ['required', TenantExists::make('student_profiles')],
             'grades.*.assignment_score' => ['required', 'numeric', 'min:0', 'max:100'],
             'grades.*.quiz_score' => ['required', 'numeric', 'min:0', 'max:100'],
             'grades.*.midterm_score' => ['required', 'numeric', 'min:0', 'max:100'],

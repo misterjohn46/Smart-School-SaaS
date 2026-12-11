@@ -12,6 +12,7 @@ use App\Models\GradeLevel;
 use App\Models\Payment;
 use App\Models\StudentBill;
 use App\Models\StudentProfile;
+use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
 use App\Services\FinanceService;
 use Exception;
@@ -124,10 +125,10 @@ class FinanceController extends Controller
     public function storePayment(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'student_profile_id' => 'required|integer|exists:student_profiles,id',
+            'student_profile_id' => ['required', 'integer', TenantExists::make('student_profiles')],
             'payment_method' => 'required|in:cash,bank_transfer,wallet,qris',
             'allocations' => 'required|array|min:1',
-            'allocations.*.bill_id' => 'required|integer|exists:student_bills,id',
+            'allocations.*.bill_id' => ['required', 'integer', TenantExists::make('student_bills')],
             'allocations.*.amount' => 'required|numeric|min:1000',
             'total_amount' => 'required|numeric|min:1000',
             'pin' => 'nullable|string',
@@ -466,11 +467,11 @@ class FinanceController extends Controller
     public function generateBatchBills(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'fee_category_id' => ['required', 'exists:fee_categories,id'],
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
+            'fee_category_id' => ['required', TenantExists::make('fee_categories')],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
             'target_type' => ['required', 'in:all,classroom,grade_level'],
-            'classroom_id' => ['nullable', 'exists:classrooms,id'],
-            'grade_level_id' => ['nullable', 'exists:grade_levels,id'],
+            'classroom_id' => ['nullable', TenantExists::make('classrooms')],
+            'grade_level_id' => ['nullable', TenantExists::make('grade_levels')],
             'title' => ['required', 'string', 'max:150'],
             'month' => ['nullable', 'integer', 'min:1', 'max:12'],
             'year' => ['required', 'integer', 'min:2020', 'max:2035'],

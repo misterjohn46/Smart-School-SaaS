@@ -13,6 +13,7 @@ use App\Models\SchoolAnnouncement;
 use App\Models\StudentGrade;
 use App\Models\StudentProfile;
 use App\Models\Subject;
+use App\Rules\TenantExists;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -216,8 +217,8 @@ class LearningController extends Controller
     public function storeMaterial(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
+            'subject_id' => ['required', 'integer', TenantExists::make('subjects')],
+            'classroom_id' => ['required', 'integer', TenantExists::make('classrooms')],
             'type' => ['required', 'in:material,assignment'],
             'title' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:5000'],
@@ -256,8 +257,8 @@ class LearningController extends Controller
         $material = LearningMaterial::findOrFail($id);
 
         $validated = $request->validate([
-            'subject_id' => ['required', 'integer', 'exists:subjects,id'],
-            'classroom_id' => ['required', 'integer', 'exists:classrooms,id'],
+            'subject_id' => ['required', 'integer', TenantExists::make('subjects')],
+            'classroom_id' => ['required', 'integer', TenantExists::make('classrooms')],
             'type' => ['required', 'in:material,assignment'],
             'title' => ['required', 'string', 'max:180'],
             'description' => ['nullable', 'string', 'max:5000'],

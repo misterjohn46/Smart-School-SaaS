@@ -11,6 +11,7 @@ use App\Models\StudentProfile;
 use App\Models\StudentViolation;
 use App\Models\Tenant;
 use App\Models\ViolationCategory;
+use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -253,8 +254,8 @@ class StudentViolationController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'student_id' => ['required', 'exists:student_profiles,id'],
-            'violation_category_id' => ['required', 'exists:violation_categories,id'],
+            'student_id' => ['required', TenantExists::make('student_profiles')],
+            'violation_category_id' => ['required', TenantExists::make('violation_categories')],
             'date' => ['required', 'date'],
             'time' => ['nullable'],
             'notes' => ['required', 'string'],

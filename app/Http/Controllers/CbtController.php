@@ -14,6 +14,7 @@ use App\Models\LessonSchedule;
 use App\Models\StudentGrade;
 use App\Models\StudentProfile;
 use App\Models\Subject;
+use App\Rules\TenantExists;
 use App\Services\CbtDocxImporterService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -123,7 +124,7 @@ class CbtController extends Controller
     {
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:150'],
-            'subject_id' => ['required', 'exists:subjects,id'],
+            'subject_id' => ['required', TenantExists::make('subjects')],
             'passing_score' => ['required', 'numeric', 'min:0', 'max:100'],
             'description' => ['nullable', 'string'],
         ]);
@@ -150,7 +151,7 @@ class CbtController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:150'],
-            'subject_id' => ['required', 'exists:subjects,id'],
+            'subject_id' => ['required', TenantExists::make('subjects')],
             'passing_score' => ['required', 'numeric', 'min:0', 'max:100'],
             'description' => ['nullable', 'string'],
         ]);
@@ -261,8 +262,8 @@ class CbtController extends Controller
     public function storeExam(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'cbt_bank_id' => ['required', 'exists:cbt_banks,id'],
-            'classroom_id' => ['nullable', 'exists:classrooms,id'],
+            'cbt_bank_id' => ['required', TenantExists::make('cbt_banks')],
+            'classroom_id' => ['nullable', TenantExists::make('classrooms')],
             'title' => ['required', 'string', 'max:150'],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:360'],
             'start_time' => ['nullable', 'date'],
@@ -299,7 +300,7 @@ class CbtController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:150'],
-            'classroom_id' => ['nullable', 'exists:classrooms,id'],
+            'classroom_id' => ['nullable', TenantExists::make('classrooms')],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:360'],
             'start_time' => ['nullable', 'date'],
             'end_time' => ['nullable', 'date'],
@@ -425,7 +426,7 @@ class CbtController extends Controller
         $bank = $exam->bank()->with('questions')->firstOrFail();
 
         $validated = $request->validate([
-            'student_profile_id' => ['required', 'exists:student_profiles,id'],
+            'student_profile_id' => ['required', TenantExists::make('student_profiles')],
             'answers' => ['required', 'array'], // {"question_id": "A"}
         ]);
 

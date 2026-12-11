@@ -204,4 +204,42 @@ class TenantDataIsolationTest extends TestCase
         $this->getJson('http://sekolah-tidak-terdaftar.localhost/api/v1/attendance/ping')
             ->assertNotFound();
     }
+
+    public function test_tenant_exists_validation_rejects_foreign_school_foreign_keys(): void
+    {
+        $betaYear = AcademicYear::withoutTenancy()
+            ->where('tenant_id', $this->schoolB->getTenantKey())
+            ->firstOrFail();
+        $betaGrade = GradeLevel::withoutTenancy()
+            ->where('tenant_id', $this->schoolB->getTenantKey())
+            ->firstOrFail();
+        $betaClassroom = Classroom::withoutTenancy()
+            ->where('tenant_id', $this->schoolB->getTenantKey())
+            ->firstOrFail();
+
+        $this->actingAs($this->adminOf($this->schoolA))
+            ->post('http://alpha.localhost/academic/classrooms', [
+                'name' => 'XII - RPL 9',
+                'academic_year_id' => $betaYear->id,
+                'grade_level_id' => $betaGrade->id,
+                'capacity' => 36,
+            ])
+            ->assertSessionHasErrors(['academic_year_id', 'grade_level_id']);
+
+        $this->actingAs($this->adminOf($this->schoolA))
+            ->post('http://alpha.localhost/academic/students', [
+                'full_name' => 'Siswa Penyusup',
+                'email' => 'penyusup@alpha.test',
+                'nisn' => '7000000099',
+                'classroom_id' => $betaClassroom->id,
+                'gender' => 'L',
+            ])
+            ->assertSessionHasErrors('classroom_id');
+
+        $this->assertSame(
+            1,
+            Classroom::withoutTenancy()->where('tenant_id', $this->schoolA->getTenantKey())->count()
+        );
+        $this->assertDatabaseMissing('student_profiles', ['nisn' => '7000000099']);
+    }
 }

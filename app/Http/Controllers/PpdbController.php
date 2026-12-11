@@ -12,6 +12,7 @@ use App\Models\PpdbRegistration;
 use App\Models\StudentProfile;
 use App\Models\StudentWallet;
 use App\Models\User;
+use App\Rules\TenantExists;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,7 +97,7 @@ class PpdbController extends Controller
     public function publicStore(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'ppdb_batch_id' => ['required', 'exists:ppdb_batches,id'],
+            'ppdb_batch_id' => ['required', TenantExists::make('ppdb_batches')],
             'track' => ['required', 'in:zonasi,prestasi,afirmasi,reguler,pindahan'],
 
             // Data Pribadi Siswa
@@ -113,8 +114,8 @@ class PpdbController extends Controller
             'address' => ['required', 'string', 'max:500'],
 
             // Peminatan & Nilai
-            'department_id' => ['nullable', 'exists:departments,id'],
-            'second_department_id' => ['nullable', 'exists:departments,id'],
+            'department_id' => ['nullable', TenantExists::make('departments')],
+            'second_department_id' => ['nullable', TenantExists::make('departments')],
             'distance_meters' => ['nullable', 'integer', 'min:0'],
             'average_report_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'achievements' => ['nullable', 'string', 'max:1000'],
@@ -386,7 +387,7 @@ class PpdbController extends Controller
     public function storeBatch(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
             'name' => ['required', 'string', 'max:150'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
@@ -420,7 +421,7 @@ class PpdbController extends Controller
         $batch = PpdbBatch::findOrFail($id);
 
         $validated = $request->validate([
-            'academic_year_id' => ['required', 'exists:academic_years,id'],
+            'academic_year_id' => ['required', TenantExists::make('academic_years')],
             'name' => ['required', 'string', 'max:150'],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
@@ -515,7 +516,7 @@ class PpdbController extends Controller
         }
 
         $validated = $request->validate([
-            'classroom_id' => ['required', 'exists:classrooms,id'],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
             'password' => ['nullable', 'string', 'min:6'],
         ]);
 
@@ -614,8 +615,8 @@ class PpdbController extends Controller
     {
         $validated = $request->validate([
             'registration_ids' => ['required', 'array', 'min:1'],
-            'registration_ids.*' => ['exists:ppdb_registrations,id'],
-            'classroom_id' => ['required', 'exists:classrooms,id'],
+            'registration_ids.*' => [TenantExists::make('ppdb_registrations')],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
         ]);
 
         $classroom = Classroom::findOrFail($validated['classroom_id']);

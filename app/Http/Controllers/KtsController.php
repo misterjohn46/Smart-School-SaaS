@@ -8,6 +8,7 @@ use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\Classroom;
 use App\Models\KtsTemplate;
 use App\Models\StudentProfile;
+use App\Rules\TenantExists;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -138,7 +139,7 @@ class KtsController extends Controller
     public function batchPrintPdf(Request $request): HttpResponse
     {
         $validated = $request->validate([
-            'classroom_id' => ['nullable', 'integer', 'exists:classrooms,id'],
+            'classroom_id' => ['nullable', 'integer', TenantExists::make('classrooms')],
         ]);
 
         $query = StudentProfile::with(['classroom.department', 'user'])->orderBy('full_name');

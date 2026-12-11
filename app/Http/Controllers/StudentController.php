@@ -8,6 +8,7 @@ use App\Models\Classroom;
 use App\Models\StudentProfile;
 use App\Models\StudentWallet;
 use App\Models\User;
+use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,7 +86,7 @@ class StudentController extends Controller
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'unique:users,email'],
             'nisn' => ['required', 'string', 'max:20', TenantUnique::make('student_profiles', 'nisn')],
-            'classroom_id' => ['required', 'exists:classrooms,id'],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
             'gender' => ['required', 'in:L,P'],
             'nik' => ['nullable', 'string', 'max:20'],
             'parent_name' => ['nullable', 'string', 'max:100'],
@@ -157,7 +158,7 @@ class StudentController extends Controller
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'unique:users,email,'.$user->id],
             'nisn' => ['required', 'string', 'max:20', TenantUnique::make('student_profiles', 'nisn', $profile->id)],
-            'classroom_id' => ['required', 'exists:classrooms,id'],
+            'classroom_id' => ['required', TenantExists::make('classrooms')],
             'gender' => ['required', 'in:L,P'],
             'nik' => ['nullable', 'string', 'max:20'],
             'parent_name' => ['nullable', 'string', 'max:100'],
