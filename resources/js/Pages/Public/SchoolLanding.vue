@@ -4,7 +4,6 @@ import { Head, Link } from '@inertiajs/vue3';
 
 const props = defineProps({
     website: Object,
-    stats: Object,
     departments: {
         type: Array,
         default: () => [],
@@ -27,6 +26,10 @@ const missionItems = computed(() => {
         .filter(Boolean);
 });
 
+const brandColor = computed(() => /^#[0-9a-f]{6}$/i.test(props.website.primary_color)
+    ? props.website.primary_color
+    : '#2563eb');
+
 const getTypeBadge = (type) => {
     switch (type) {
         case 'berita':
@@ -44,7 +47,7 @@ const getTypeBadge = (type) => {
 <template>
     <Head :title="website.school_name" />
 
-    <div class="min-h-screen bg-slate-50 text-slate-800 font-sans">
+    <div class="min-h-screen bg-slate-50 text-slate-800 font-sans" :style="{ '--school-accent': brandColor }">
         <!-- ======================== NAVBAR PUBLIK SEKOLAH ======================== -->
         <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -70,93 +73,84 @@ const getTypeBadge = (type) => {
                     </div>
                 </Link>
 
-                <nav class="hidden md:flex items-center gap-6 text-xs font-semibold text-slate-600">
+                <nav aria-label="Navigasi sekolah" class="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-600">
                     <a href="#profil" class="hover:text-slate-900 transition">Profil & Visi Misi</a>
-                    <a href="#jurusan" class="hover:text-slate-900 transition">Program Keahlian</a>
+                    <a v-if="departments.length" href="#jurusan" class="hover:text-slate-900 transition">Program Keahlian</a>
                     <Link href="/berita" class="hover:text-slate-900 transition">Berita & Kegiatan</Link>
                     <Link href="/ppdb" class="hover:text-slate-900 transition">PPDB Online</Link>
                 </nav>
 
                 <div class="flex items-center gap-2 shrink-0">
                     <Link
-                        href="/ppdb"
-                        class="hidden sm:inline-flex px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
-                    >
-                        PPDB
-                    </Link>
-                    <Link
                         v-if="canLogin"
                         href="/login"
-                        class="px-4 py-2 rounded-xl text-white text-xs font-bold shadow-sm transition"
-                        :style="{ backgroundColor: website.primary_color || '#0066ff' }"
+                        class="inline-flex min-h-11 items-center rounded-full bg-slate-900 px-4 text-xs font-bold text-white transition hover:bg-slate-700"
                     >
                         Login SIAKAD
                     </Link>
                 </div>
             </div>
+            <nav aria-label="Navigasi sekolah" class="flex gap-5 overflow-x-auto border-t border-slate-100 px-4 text-sm font-medium lg:hidden">
+                <a href="#profil" class="shrink-0 py-3">Profil</a>
+                <a v-if="departments.length" href="#jurusan" class="shrink-0 py-3">Jurusan</a>
+                <Link href="/berita" class="shrink-0 py-3">Berita</Link>
+                <Link href="/ppdb" class="shrink-0 py-3">PPDB</Link>
+            </nav>
         </header>
 
         <!-- ======================== HERO SECTION ======================== -->
-        <section class="bg-[#0d1f3c] text-white">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                <div class="lg:col-span-7 space-y-5">
-                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-sky-200">
-                        {{ website.tagline }}
-                    </span>
-                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black leading-tight tracking-tight">
-                        {{ website.hero_title }}
+        <section class="border-b border-slate-200 bg-white">
+            <div class="mx-auto grid max-w-7xl items-center gap-5 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-2 lg:gap-14 lg:py-20">
+                <div class="min-w-0">
+                    <div aria-hidden="true" class="mb-4 h-1 w-12 rounded-full bg-[var(--school-accent)]"></div>
+                    <h1 class="break-words text-4xl font-black leading-[1.08] tracking-tight text-slate-950 sm:text-5xl xl:text-6xl">
+                        {{ website.school_name }}
                     </h1>
-                    <p class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl">
+                    <p v-if="website.hero_title && website.hero_title !== website.school_name" class="mt-4 text-lg font-semibold leading-snug text-slate-800">
+                        {{ website.hero_title }}
+                    </p>
+                    <p class="mt-3 max-w-lg text-sm leading-relaxed text-slate-600 sm:text-base">
                         {{ website.hero_subtitle }}
                     </p>
-                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                    <div class="mt-6 flex flex-wrap items-center gap-2">
                         <Link
+                            v-if="activePpdbBatches.length"
                             href="/ppdb/daftar"
-                            class="px-5 py-3 rounded-xl text-white text-xs sm:text-sm font-bold shadow-lg transition hover:opacity-95"
-                            :style="{ backgroundColor: website.primary_color || '#0066ff' }"
+                            class="inline-flex min-h-11 items-center rounded-full bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-700"
                         >
                             Daftar PPDB Online
                         </Link>
+                        <a v-else href="#profil" class="inline-flex min-h-11 items-center rounded-full bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-700">
+                            Profil Sekolah
+                        </a>
                         <Link
                             href="/berita"
-                            class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold transition"
+                            class="inline-flex min-h-11 items-center rounded-full border border-slate-300 px-5 text-sm font-bold text-slate-800 hover:bg-slate-50"
                         >
-                            Lihat Berita & Agenda
+                            Berita Sekolah
                         </Link>
                     </div>
                 </div>
 
-                <div class="lg:col-span-5">
-                    <div v-if="website.hero_image_url" class="rounded-2xl overflow-hidden border border-white/15 shadow-2xl aspect-[4/3] bg-slate-900">
-                        <img :src="website.hero_image_url" :alt="website.school_name" class="w-full h-full object-cover" />
-                    </div>
-                    <div v-else class="rounded-2xl bg-white/5 border border-white/10 p-6 sm:p-8 space-y-4">
-                        <div class="text-xs font-bold uppercase tracking-wider text-sky-300">Ringkasan Akademik Sekolah</div>
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="p-4 rounded-xl bg-white/10">
-                                <div class="text-2xl font-black">{{ stats.students_count }}</div>
-                                <div class="text-xs text-slate-300 mt-0.5">Siswa Aktif</div>
-                            </div>
-                            <div class="p-4 rounded-xl bg-white/10">
-                                <div class="text-2xl font-black">{{ stats.teachers_count }}</div>
-                                <div class="text-xs text-slate-300 mt-0.5">Guru & PTK</div>
-                            </div>
-                            <div class="p-4 rounded-xl bg-white/10">
-                                <div class="text-2xl font-black">{{ stats.departments_count }}</div>
-                                <div class="text-xs text-slate-300 mt-0.5">Program Keahlian</div>
-                            </div>
-                            <div class="p-4 rounded-xl bg-white/10">
-                                <div class="text-2xl font-black">{{ stats.classrooms_count }}</div>
-                                <div class="text-xs text-slate-300 mt-0.5">Rombel / Kelas</div>
-                            </div>
-                        </div>
+                <figure v-if="website.hero_image_url" class="overflow-hidden rounded-[1.75rem] bg-slate-100 shadow-sm ring-1 ring-slate-200">
+                    <img :src="website.hero_image_url" :alt="website.school_name" fetchpriority="high" class="aspect-[16/10] w-full object-cover" />
+                </figure>
+                <div v-else class="relative flex min-h-36 items-center gap-4 overflow-hidden rounded-[1.75rem] border border-slate-200 bg-slate-50 p-5 sm:p-8 lg:aspect-[16/10] lg:flex-col lg:justify-center lg:text-center">
+                    <div aria-hidden="true" class="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-[var(--school-accent)] opacity-10 blur-3xl"></div>
+                    <img v-if="website.logo_url" :src="website.logo_url" alt="" class="relative size-16 shrink-0 rounded-2xl bg-white object-contain p-2 shadow-sm sm:size-20" />
+                    <span v-else aria-hidden="true" class="relative grid size-16 shrink-0 place-items-center rounded-2xl bg-white text-3xl font-black text-slate-900 shadow-sm sm:size-20">
+                        {{ website.school_name.charAt(0).toUpperCase() }}
+                    </span>
+                    <div class="relative min-w-0">
+                        <p class="break-words font-bold text-slate-900">{{ website.school_name }}</p>
+                        <p v-if="website.npsn" class="mt-1 text-sm text-slate-600">NPSN {{ website.npsn }}</p>
                     </div>
                 </div>
             </div>
         </section>
 
         <!-- ======================== BANNER PPDB AKTIF ======================== -->
-        <section v-if="activePpdbBatches.length > 0" class="max-w-7xl mx-auto px-4 sm:px-6 -mt-6 relative z-10">
+        <section v-if="activePpdbBatches.length > 0" class="mx-auto mt-5 max-w-7xl px-4 sm:px-6">
             <div class="bg-white border border-indigo-200 rounded-2xl p-5 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div class="space-y-1">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -183,7 +177,7 @@ const getTypeBadge = (type) => {
         </section>
 
         <!-- ======================== SAMBUTAN & VISI MISI ======================== -->
-        <section id="profil" class="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <section id="profil" class="mx-auto grid max-w-7xl scroll-mt-32 grid-cols-1 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:py-14">
             <div class="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
                 <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Sambutan {{ website.principal_title }}</span>
                 <div class="flex items-center gap-4">
@@ -224,7 +218,7 @@ const getTypeBadge = (type) => {
         </section>
 
         <!-- ======================== PROGRAM KEAHLIAN / JURUSAN ======================== -->
-        <section v-if="departments.length > 0" id="jurusan" class="bg-white border-y border-slate-200/80 py-14">
+        <section v-if="departments.length > 0" id="jurusan" class="scroll-mt-32 border-y border-slate-200 bg-white py-10 lg:py-14">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
                 <div>
                     <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Program Pendidikan</span>
