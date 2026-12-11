@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\Classroom;
 use App\Models\KtsTemplate;
 use App\Models\StudentProfile;
@@ -15,6 +16,8 @@ use Inertia\Response;
 
 class KtsController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Preview Kartu Tanda Siswa (KTS) Digital format ISO CR-80
      */
@@ -56,6 +59,8 @@ class KtsController extends Controller
             }
         }
 
+        $schoolIdentity = $this->resolveSchoolIdentity($user);
+
         $template = KtsTemplate::where('is_active', true)->first() ?? (object) [
             'template_name' => 'Standar ISO CR-80',
             'primary_color' => '#4f46e5',
@@ -64,29 +69,29 @@ class KtsController extends Controller
             'show_rfid_chip' => true,
             'show_barcode' => true,
             'show_school_logo' => true,
-            'signatory_name' => 'Dr. H. Bambang Sudarmono, M.Pd',
+            'signatory_name' => $schoolIdentity['principal_name'],
             'signatory_title' => 'Kepala Sekolah',
         ];
 
         return Inertia::render('Attendance/KtsCardPreview', [
             'student' => [
-                'id' => $student?->id,
-                'hash_id' => $student?->hash_id,
-                'name' => $student?->full_name ?? 'Ahmad Dhani Pratama',
-                'nisn' => $student?->nisn ?? '0051234567',
-                'nik' => $student?->nik ?? '3171011505080001',
-                'classroom' => $student?->classroom?->name ?? 'X - RPL 1',
-                'department' => $student?->classroom?->department?->name ?? 'Rekayasa Perangkat Lunak',
-                'birth_place' => $student?->birth_place ?? 'Jakarta',
-                'birth_date' => $student?->birth_date?->format('d F Y') ?? '15 Mei 2008',
-                'rfid_uid' => $student?->rfid_uid ?? 'RFID-SISWA-001',
-                'address' => $student?->address ?? 'Jl. Kenanga No. 12, Jakarta',
+                'id' => $student->id,
+                'hash_id' => $student->hash_id,
+                'name' => $student->full_name,
+                'nisn' => $student->nisn,
+                'nik' => $student->nik ?? '-',
+                'classroom' => $student->classroom?->name ?? '-',
+                'department' => $student->classroom?->department?->name ?? '-',
+                'birth_place' => $student->birth_place ?? '-',
+                'birth_date' => $student->birth_date?->format('d F Y') ?? '-',
+                'rfid_uid' => $student->rfid_uid ?? '-',
+                'address' => $student->address ?? '-',
             ],
             'template' => $template,
             'school' => [
-                'name' => 'SMK INFORMATIKA TERPADU',
-                'npsn' => '20199887',
-                'address' => 'Jl. Pendidikan No. 1, Jakarta Selatan',
+                'name' => $schoolIdentity['name'],
+                'npsn' => $schoolIdentity['npsn'],
+                'address' => $schoolIdentity['address'],
             ],
         ]);
     }

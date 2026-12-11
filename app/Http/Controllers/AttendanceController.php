@@ -28,10 +28,19 @@ class AttendanceController extends Controller
         $user = $request->user();
         $today = Carbon::today()->toDateString();
 
-        $geofence = SchoolGeofence::where('is_active', true)->first() ?? (object) [
-            'name' => 'Kampus Utama SMK',
-            'latitude' => -6.2088000,
-            'longitude' => 106.8456000,
+        $activeGeofence = SchoolGeofence::where('is_active', true)->first();
+
+        $geofence = $activeGeofence ? [
+            'is_configured' => true,
+            'name' => $activeGeofence->name,
+            'latitude' => (float) $activeGeofence->latitude,
+            'longitude' => (float) $activeGeofence->longitude,
+            'radius_meters' => (int) $activeGeofence->radius_meters,
+        ] : [
+            'is_configured' => false,
+            'name' => 'Lokasi Sekolah Belum Diatur',
+            'latitude' => 0.0,
+            'longitude' => 0.0,
             'radius_meters' => 100,
         ];
 

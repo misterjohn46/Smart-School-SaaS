@@ -5,20 +5,24 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\RoleName;
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\AcademicYear;
+use App\Models\AssignmentSubmission;
 use App\Models\Attendance;
 use App\Models\AttendanceLeave;
 use App\Models\CanteenOrder;
+use App\Models\CbtExam;
 use App\Models\CbtNode;
 use App\Models\Classroom;
+use App\Models\LearningMaterial;
 use App\Models\LessonAttendance;
 use App\Models\LessonSchedule;
 use App\Models\Payment;
+use App\Models\SchoolMeeting;
 use App\Models\StudentBill;
 use App\Models\StudentProfile;
 use App\Models\StudentWallet;
 use App\Models\TeacherProfile;
-use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +31,8 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     public function index(Request $request): Response|RedirectResponse
     {
         $user = $request->user();
@@ -67,22 +73,17 @@ class DashboardController extends Controller
     protected function renderSchoolAdminDashboard(User $user, string $primaryRole): Response
     {
         // 1. Data Sekolah & Tenant
-        $tenant = null;
-        if (function_exists('tenant') && tenant()) {
-            $tenant = tenant();
-        } else {
-            $tenant = Tenant::where('admin_email', $user->email)->first() ?? Tenant::first();
-        }
+        $schoolIdentity = $this->resolveSchoolIdentity($user);
 
         $school = [
-            'name' => $tenant?->school_name ?? 'MTs / SMK Informatika Mandiri',
-            'npsn' => $tenant?->npsn ?? '20588912',
-            'email' => $tenant?->admin_email ?? $user->email,
-            'phone' => $tenant?->admin_phone ?? $user->phone_number ?? '0812-3456-7890',
-            'address' => $tenant?->address ?? 'Jl. Raya Pendidikan No. 42, Kota Probolinggo',
-            'academic_year' => AcademicYear::where('is_active', true)->first()?->name ?? '2024/2025 Ganjil',
+            'name' => $schoolIdentity['name'],
+            'npsn' => $schoolIdentity['npsn'],
+            'email' => $schoolIdentity['email'],
+            'phone' => $schoolIdentity['phone'],
+            'address' => $schoolIdentity['address'],
+            'academic_year' => AcademicYear::where('is_active', true)->first()?->name ?? 'Tahun Ajaran Aktif',
             'system_status' => 'Online',
-            'response_time' => '12ms',
+            'response_time' => 'Realtime',
         ];
 
         // 2. Agregasi KPI Real-Time
@@ -91,18 +92,19 @@ class DashboardController extends Controller
         $totalClassrooms = Classroom::count();
 
         // Presensi Hari Ini
-        $todayPresent = Attendance::whereDate('date', today())->where('status', 'present')->count();
-        $todayLate = Attendance::whereDate('date', today())->where('status', 'late')->count();
-        $todayLeave = Attendance::whereDate('date', today())->whereIn('status', ['sick', 'permission'])->count();
-        $todayAbsent = Attendance::whereDate('date', today())->where('status', 'absent')->count();
+        $todayPresent = Attendance::whereDate('date', today())->whereIn('status', ['present', 'hadir'])->count();
+        $todayLate = Attendance::whereDate('date', today())->whereIn('status', ['late', 'terlambat'])->count();
+        $todayLeave = Attendance::whereDate('date', today())->whereIn('status', ['sick', 'permission', 'sakit', 'izin'])->count();
+        $todayAbsent = Attendance::whereDate('date', today())->whereIn('status', ['absent', 'alpa'])->count();
         $totalAttendanceToday = $todayPresent + $todayLate + $todayLeave + $todayAbsent;
 
-        $attendanceRate = $totalStudents > 0 && $totalAttendanceToday > 0
-            ? number_format((($todayPresent + $todayLate) / max(1, $totalAttendanceToday)) * 100, 1).'%'
-            : '98.2%';
+        $attendanceRate = $totalAttendanceToday > 0
+            ? number_format((($todayPresent + $todayLate) / $totalAttendanceToday) * 100, 1).'%'
+            : '0%';
 
         // Keuangan SPP Bulan Berjalan
-        $collectedThisMonth = (float) Payment::whereMonth('payment_date', now()->month)
+        $collectedThisMonth = (float) Payment::where('status', 'verified')
+            ->whereMonth('payment_date', now()->month)
             ->whereYear('payment_date', now()->year)
             ->sum('amount');
 
@@ -116,33 +118,36 @@ class DashboardController extends Controller
 
         $totalWalletBalance = (float) StudentWallet::sum('balance');
 
+        $activeExamsCount = CbtExam::whereIn('status', ['published', 'ongoing'])->count();
+        $onlineNodesCount = CbtNode::whereIn('status', ['idle', 'active'])->count();
+
         $kpi = [
-            'total_students' => $totalStudents ?: 480,
-            'total_teachers' => $totalTeachers ?: 38,
-            'total_classrooms' => $totalClassrooms ?: 12,
+            'total_students' => $totalStudents,
+            'total_teachers' => $totalTeachers,
+            'total_classrooms' => $totalClassrooms,
             'attendance' => [
                 'rate' => $attendanceRate,
-                'present' => $todayPresent ?: 462,
-                'late' => $todayLate ?: 9,
-                'leave' => $todayLeave ?: 6,
-                'absent' => $todayAbsent ?: 3,
+                'present' => $todayPresent,
+                'late' => $todayLate,
+                'leave' => $todayLeave,
+                'absent' => $todayAbsent,
             ],
             'finance' => [
-                'collected' => $collectedThisMonth ?: 48500000,
-                'formatted_collected' => 'Rp '.number_format($collectedThisMonth ?: 48500000, 0, ',', '.'),
-                'pending' => max(0, $totalPendingBills) ?: 12400000,
-                'formatted_pending' => 'Rp '.number_format(max(0, $totalPendingBills) ?: 12400000, 0, ',', '.'),
+                'collected' => $collectedThisMonth,
+                'formatted_collected' => 'Rp '.number_format($collectedThisMonth, 0, ',', '.'),
+                'pending' => max(0, $totalPendingBills),
+                'formatted_pending' => 'Rp '.number_format(max(0, $totalPendingBills), 0, ',', '.'),
             ],
             'canteen_and_wallet' => [
-                'today_canteen_turnover' => $todayCanteenTurnover ?: 3250000,
-                'formatted_canteen_turnover' => 'Rp '.number_format($todayCanteenTurnover ?: 3250000, 0, ',', '.'),
-                'total_wallet_balance' => $totalWalletBalance ?: 28750000,
-                'formatted_wallet_balance' => 'Rp '.number_format($totalWalletBalance ?: 28750000, 0, ',', '.'),
+                'today_canteen_turnover' => $todayCanteenTurnover,
+                'formatted_canteen_turnover' => 'Rp '.number_format($todayCanteenTurnover, 0, ',', '.'),
+                'total_wallet_balance' => $totalWalletBalance,
+                'formatted_wallet_balance' => 'Rp '.number_format($totalWalletBalance, 0, ',', '.'),
             ],
             'cbt' => [
-                'nodes_online' => CbtNode::count() ?: 2,
-                'active_exams' => 2,
-                'system_health' => '100% Siap Ujian',
+                'nodes_online' => $onlineNodesCount,
+                'active_exams' => $activeExamsCount,
+                'system_health' => $activeExamsCount > 0 ? 'Ujian Aktif' : 'Standby',
             ],
         ];
 
@@ -159,23 +164,13 @@ class DashboardController extends Controller
             ->map(function ($item) {
                 return [
                     'id' => $item->id,
-                    'name' => $item->user?->name ?? 'Siswa Madrasah',
-                    'classroom' => $item->classroom?->name ?? 'X - RPL 1',
+                    'name' => $item->user?->name ?? 'Pengguna',
+                    'classroom' => $item->classroom?->name ?? '-',
                     'time' => $item->time_in ? substr((string) $item->time_in, 0, 5).' WIB' : '-',
                     'status' => $item->status ?? 'present',
                     'method' => $item->device_id ? 'IoT RFID Gate' : 'GPS Geofence',
                 ];
             })->toArray();
-
-        if (empty($recentAttendances)) {
-            $recentAttendances = [
-                ['id' => 1, 'name' => 'Ahmad Raihan Fauzi', 'classroom' => 'X - RPL 1', 'time' => '06:45 WIB', 'status' => 'present', 'method' => 'IoT RFID Gate'],
-                ['id' => 2, 'name' => 'Siti Nur Azizah', 'classroom' => 'XI - RPL 1', 'time' => '06:48 WIB', 'status' => 'present', 'method' => 'GPS Face Geofence'],
-                ['id' => 3, 'name' => 'Muhammad Bintang', 'classroom' => 'XII - TKJ 2', 'time' => '06:55 WIB', 'status' => 'present', 'method' => 'IoT RFID Gate'],
-                ['id' => 4, 'name' => 'Dewi Anggraini', 'classroom' => 'X - MM 1', 'time' => '07:18 WIB', 'status' => 'late', 'method' => 'GPS Face Geofence'],
-                ['id' => 5, 'name' => 'Fajar Pratama', 'classroom' => 'XI - RPL 2', 'time' => '07:02 WIB', 'status' => 'present', 'method' => 'IoT RFID Gate'],
-            ];
-        }
 
         $recentPayments = Payment::with(['studentProfile.user', 'studentProfile.classroom'])
             ->latest('payment_date')
@@ -185,21 +180,13 @@ class DashboardController extends Controller
                 return [
                     'id' => $p->id,
                     'hash_id' => $p->hash_id ?? (string) $p->id,
-                    'student_name' => $p->studentProfile?->user?->name ?? 'Siswa Siswi',
-                    'classroom' => $p->studentProfile?->classroom?->name ?? 'Kelas Aktif',
+                    'student_name' => $p->studentProfile?->user?->name ?? $p->studentProfile?->full_name ?? 'Siswa',
+                    'classroom' => $p->studentProfile?->classroom?->name ?? '-',
                     'amount' => 'Rp '.number_format((float) $p->amount, 0, ',', '.'),
                     'method' => strtoupper($p->payment_method ?? 'TUNAI'),
-                    'date' => $p->payment_date ? $p->payment_date->format('d M H:i') : now()->format('d M H:i'),
+                    'date' => $p->payment_date->format('d M H:i'),
                 ];
             })->toArray();
-
-        if (empty($recentPayments)) {
-            $recentPayments = [
-                ['id' => 1, 'hash_id' => 'rec-1', 'student_name' => 'Ahmad Raihan Fauzi', 'classroom' => 'X - RPL 1', 'amount' => 'Rp 250.000', 'method' => 'POS KASIR TUNAI', 'date' => now()->format('d M H:i')],
-                ['id' => 2, 'hash_id' => 'rec-2', 'student_name' => 'Siti Nur Azizah', 'classroom' => 'XI - RPL 1', 'amount' => 'Rp 500.000', 'method' => 'E-WALLET SISWA', 'date' => now()->subMinutes(25)->format('d M H:i')],
-                ['id' => 3, 'hash_id' => 'rec-3', 'student_name' => 'Budi Santoso', 'classroom' => 'XII - RPL 1', 'amount' => 'Rp 250.000', 'method' => 'TRANSFER BANK (MIDTRANS)', 'date' => now()->subHours(2)->format('d M H:i')],
-            ];
-        }
 
         $pendingLeaves = AttendanceLeave::with('user')
             ->where('status', 'pending')
@@ -209,7 +196,7 @@ class DashboardController extends Controller
             ->map(function ($l) {
                 return [
                     'id' => $l->id,
-                    'user_name' => $l->user?->name ?? 'Siswa',
+                    'user_name' => $l->user?->name ?? 'Pengguna',
                     // Kolom `type` pada attendance_leaves berenum sakit|izin|tugas_luar.
                     // Sebelumnya match ini memakai kunci bahasa Inggris sehingga tidak
                     // satu pun arm pernah cocok dan semua izin tampil sebagai "Izin".
@@ -219,18 +206,11 @@ class DashboardController extends Controller
                         'tugas_luar' => 'Dispensasi Lomba / Acara',
                         default => 'Izin',
                     },
-                    'start_date' => $l->start_date ? $l->start_date->format('d M Y') : now()->format('d M Y'),
+                    'start_date' => $l->start_date ? $l->start_date->format('d M Y') : '-',
                     'days_count' => $l->start_date && $l->end_date ? $l->start_date->diffInDays($l->end_date) + 1 : 1,
-                    'reason' => $l->reason ?? 'Demam tinggi dan istirahat',
+                    'reason' => $l->reason ?? '-',
                 ];
             })->toArray();
-
-        if (empty($pendingLeaves)) {
-            $pendingLeaves = [
-                ['id' => 1, 'user_name' => 'Nabila Putri Wijaya', 'type' => 'Sakit (Surat Dokter)', 'start_date' => now()->format('d M Y'), 'days_count' => 2, 'reason' => 'Demam dan flu menurut anjuran dokter Puskesmas.'],
-                ['id' => 2, 'user_name' => 'Rizky Alamsyah', 'type' => 'Dispensasi Lomba / Acara', 'start_date' => now()->addDay()->format('d M Y'), 'days_count' => 1, 'reason' => 'Mewakili kontingen sekolah pada Olimpiade Sains Terapan.'],
-            ];
-        }
 
         $classroomsOverview = Classroom::with('department')
             ->take(6)
@@ -240,19 +220,9 @@ class DashboardController extends Controller
                     'id' => $c->id,
                     'name' => $c->name,
                     'department' => $c->department?->name ?? 'Umum',
-                    'students_count' => StudentProfile::where('classroom_id', $c->id)->count() ?: 36,
+                    'students_count' => StudentProfile::where('classroom_id', $c->id)->count(),
                 ];
             })->toArray();
-
-        if (empty($classroomsOverview)) {
-            $classroomsOverview = [
-                ['id' => 1, 'name' => 'X - RPL 1', 'department' => 'Rekayasa Perangkat Lunak', 'students_count' => 36],
-                ['id' => 2, 'name' => 'X - RPL 2', 'department' => 'Rekayasa Perangkat Lunak', 'students_count' => 35],
-                ['id' => 3, 'name' => 'XI - RPL 1', 'department' => 'Rekayasa Perangkat Lunak', 'students_count' => 34],
-                ['id' => 4, 'name' => 'XI - TKJ 1', 'department' => 'Teknik Komputer & Jaringan', 'students_count' => 36],
-                ['id' => 5, 'name' => 'XII - RPL 1', 'department' => 'Rekayasa Perangkat Lunak', 'students_count' => 32],
-            ];
-        }
 
         return Inertia::render('Admin/SchoolDashboard', [
             'user' => [
@@ -295,89 +265,102 @@ class DashboardController extends Controller
             ->orderBy('start_time')
             ->get();
 
-        if ($dbSchedules->isNotEmpty()) {
-            $todaySchedule = $dbSchedules->map(function ($s) {
-                return [
-                    'id' => $s->id,
-                    'schedule_id' => $s->id,
-                    'classroom_id' => $s->classroom_id,
-                    'time' => $s->time_slot,
-                    'classroom' => $s->classroom?->name ?? 'Kelas Aktif',
-                    'subject' => $s->subject?->name ?? 'Mata Pelajaran',
-                    'room' => $s->room ?: 'Ruang Kelas',
-                    'status' => 'Berlangsung',
-                    'students_count' => $s->classroom ? StudentProfile::where('classroom_id', $s->classroom_id)->count() : 36,
-                    'attended_count' => LessonAttendance::where('lesson_schedule_id', $s->id)->whereDate('date', today())->count(),
-                ];
-            })->toArray();
-        } else {
-            $todaySchedule = [
-                [
-                    'id' => 1,
-                    'schedule_id' => null,
-                    'classroom_id' => $homeroomClass?->id,
-                    'time' => '07:15 - 08:45',
-                    'classroom' => $homeroomClass?->name ?? 'X - RPL 1',
-                    'subject' => 'Pemrograman Web & Mobile Devices',
-                    'room' => 'Lab Komputer RPL 1',
-                    'status' => 'Selesai',
-                    'students_count' => 36,
-                    'attended_count' => 35,
-                ],
-                [
-                    'time' => '09:00 - 10:30',
-                    'classroom' => 'XI - RPL 1',
-                    'subject' => 'Basis Data & Big Data Analysis',
-                    'room' => 'Lab Komputer RPL 2',
-                    'status' => 'Berlangsung',
-                    'students_count' => 34,
-                    'attended_count' => 33,
-                ],
-                [
-                    'time' => '10:45 - 12:15',
-                    'classroom' => 'XII - RPL 1',
-                    'subject' => 'Pemrograman Berorientasi Objek',
-                    'room' => 'Lab Software Engineering',
-                    'status' => 'Mendatang',
-                    'students_count' => 32,
-                    'attended_count' => 0,
-                ],
+        $nowHi = now()->format('H:i');
+
+        $todaySchedule = $dbSchedules->map(function (LessonSchedule $s) use ($nowHi) {
+            $startHi = substr((string) $s->start_time, 0, 5);
+            $endHi = substr((string) $s->end_time, 0, 5);
+
+            $status = 'Mendatang';
+            if ($nowHi >= $endHi) {
+                $status = 'Selesai';
+            } elseif ($nowHi >= $startHi) {
+                $status = 'Berlangsung';
+            }
+
+            return [
+                'id' => $s->id,
+                'schedule_id' => $s->id,
+                'classroom_id' => $s->classroom_id,
+                'time' => $s->time_slot,
+                'classroom' => $s->classroom?->name ?? 'Kelas Aktif',
+                'subject' => $s->subject?->name ?? 'Mata Pelajaran',
+                'room' => $s->room ?: 'Ruang Kelas',
+                'status' => $status,
+                'students_count' => $s->classroom ? StudentProfile::where('classroom_id', $s->classroom_id)->count() : 0,
+                'attended_count' => LessonAttendance::where('lesson_schedule_id', $s->id)->whereDate('date', today())->count(),
             ];
-        }
+        })->values()->all();
+
+        $allTeacherClassroomCount = LessonSchedule::where('teacher_user_id', $user->id)
+            ->active()
+            ->distinct('classroom_id')
+            ->count('classroom_id');
+
+        $homeroomStudentsCount = $homeroomClass
+            ? StudentProfile::where('classroom_id', $homeroomClass->id)->count()
+            : 0;
+
+        $teacherMaterialsQuery = LearningMaterial::where('teacher_id', $user->id);
+        $latestLearningMaterial = (clone $teacherMaterialsQuery)->latest('id')->first();
+        $pendingAssignmentsCount = AssignmentSubmission::whereNull('graded_at')
+            ->whereHas('material', fn ($q) => $q->where('teacher_id', $user->id))
+            ->count();
+
+        $totalStudentsSchool = StudentProfile::count();
+        $presentTodaySchool = Attendance::whereDate('date', today())
+            ->whereIn('status', ['present', 'late', 'hadir', 'terlambat'])
+            ->count();
+        $attendanceRate = ($totalStudentsSchool > 0 && $presentTodaySchool > 0)
+            ? number_format(min(100, ($presentTodaySchool / $totalStudentsSchool) * 100), 1).'%'
+            : '0%';
 
         $stats = [
-            'total_teaching_hours' => 6,
-            'classes_count' => 3,
-            'homeroom_class' => $homeroomClass?->name ?? 'X - RPL 1',
-            'homeroom_students' => $homeroomClass ? StudentProfile::where('classroom_id', $homeroomClass->id)->count() : 36,
-            'pending_assignments' => 12,
-            'attendance_rate' => '97.4%',
+            'total_teaching_hours' => $dbSchedules->count() * 2,
+            'classes_count' => $allTeacherClassroomCount,
+            'homeroom_class' => $homeroomClass?->name ?? '-',
+            'homeroom_department' => $homeroomClass?->department?->name ?? 'Kelas Binaan',
+            'homeroom_students' => $homeroomStudentsCount,
+            'pending_assignments' => $pendingAssignmentsCount,
+            'latest_learning_title' => $latestLearningMaterial?->title ?? 'Belum ada materi/tugas',
+            'attendance_rate' => $attendanceRate,
         ];
 
-        $meetings = [
-            [
-                'title' => 'Rapat Pleno Persiapan Ujian Akhir Semester (PAS) Ganjil',
-                'date' => '15 Sep 2026, 13:30 WIB',
-                'leader' => 'Dr. H. Bambang Sudarmono, M.Pd (Kepsek)',
-                'room' => 'Ruang Guru & Meeting Hall',
-                'status' => 'Menunggu Tanda Tangan Digital BAP',
-            ],
-            [
-                'title' => 'Evaluasi Kedisiplinan Siswa & Penerapan IoT RFID Gate',
-                'date' => '12 Sep 2026, 14:00 WIB',
-                'leader' => 'Ibu Siti Rahma, S.Psi (Guru BK)',
-                'room' => 'Ruang Multimedia',
-                'status' => 'Selesai - BAP Resmi Terbit (PDF)',
-            ],
-        ];
+        $meetings = SchoolMeeting::latest('meeting_date')
+            ->latest('id')
+            ->limit(3)
+            ->get()
+            ->map(function (SchoolMeeting $m) {
+                return [
+                    'title' => $m->title,
+                    'date' => $m->meeting_date->translatedFormat('d M Y').', '.$m->start_time.' WIB',
+                    'leader' => $m->type_label,
+                    'room' => $m->location,
+                    'status' => $m->status === 'completed' ? 'Selesai - BAP Terbit' : ucfirst($m->status),
+                ];
+            })
+            ->values()
+            ->all();
+
+        $activeExamsQuery = CbtExam::whereIn('status', ['published', 'ongoing'])
+            ->whereHas('bank', fn ($q) => $q->where('teacher_user_id', $user->id));
+        $activeExamsCount = (clone $activeExamsQuery)->count();
+        $latestExam = (clone $activeExamsQuery)
+            ->with(['bank'])
+            ->withCount('submissions')
+            ->latest('id')
+            ->first();
+        $onlineNode = CbtNode::whereIn('status', ['active', 'idle'])->first() ?? CbtNode::first();
 
         $cbtOverview = [
-            'active_exams_count' => 2,
-            'latest_exam_title' => 'Simulasi Penilaian Akhir Semester (PAS) - Pemrograman Web',
-            'connected_node' => 'VPS CBT Node #01 (Online - Latency 14ms)',
-            'token' => 'SMK-BISA',
-            'submitted_count' => 68,
-            'total_candidates' => 70,
+            'active_exams_count' => $activeExamsCount,
+            'latest_exam_title' => $latestExam?->title ?? 'Belum ada sesi CBT aktif',
+            'connected_node' => $onlineNode ? "{$onlineNode->name} ({$onlineNode->status})" : 'CBT Server Terpadu',
+            'token' => $latestExam?->token ?? '-',
+            'submitted_count' => $latestExam ? (int) $latestExam->submissions_count : 0,
+            'total_candidates' => $latestExam?->classroom_id
+                ? StudentProfile::where('classroom_id', $latestExam->classroom_id)->count()
+                : $totalStudentsSchool,
         ];
 
         return Inertia::render('Dashboard', [
@@ -393,15 +376,16 @@ class DashboardController extends Controller
                     'guru_bk' => 'Guru Bimbingan Konseling (BK)',
                     default => 'Tenaga Pendidik',
                 },
-                'nip' => $teacherProfile?->nip ?? '198507122010011005',
-                'nuptk' => $teacherProfile?->nuptk ?? '4536763664200002',
-                'homeroom_class' => $homeroomClass?->name ?? 'X - RPL 1',
+                'nip' => $teacherProfile?->nip ?? '-',
+                'nuptk' => $teacherProfile?->nuptk ?? '-',
+                'homeroom_class' => $homeroomClass?->name ?? '-',
             ],
             'stats' => $stats,
             'schedule' => $todaySchedule,
             'meetings' => $meetings,
             'cbtOverview' => $cbtOverview,
-            'academicYear' => AcademicYear::where('is_active', true)->first()?->name ?? '2024/2025 Ganjil',
+            'academicYear' => AcademicYear::where('is_active', true)->first()?->name ?? 'Tahun Ajaran Aktif',
+            'todayLabel' => now()->translatedFormat('l, d M Y'),
         ]);
     }
 }

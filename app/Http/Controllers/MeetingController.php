@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\MeetingAttendance;
 use App\Models\SchoolMeeting;
-use App\Models\SchoolWebsite;
 use App\Models\StudentProfile;
-use App\Models\Tenant;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -27,6 +26,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MeetingController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Tampilan Daftar Agenda Rapat & Berita Acara Sekolah
      */
@@ -696,22 +697,7 @@ class MeetingController extends Controller
      */
     private function resolveSchoolInfo(): array
     {
-        $website = SchoolWebsite::first();
-        $tenant = (function_exists('tenant') && tenant())
-            ? tenant()
-            : (auth()->user()?->tenant_id ? Tenant::find(auth()->user()->tenant_id) : Tenant::first());
-
-        $tenantName = $tenant instanceof Tenant ? (string) ($tenant->name ?? '') : '';
-        $tenantNpsn = $tenant instanceof Tenant ? (string) ($tenant->npsn ?? '') : '';
-
-        return [
-            'name' => $website?->school_name ?: ($tenantName !== '' ? $tenantName : config('app.name', 'Sekolah')),
-            'npsn' => $website?->npsn ?: ($tenantNpsn !== '' ? $tenantNpsn : '-'),
-            'address' => $website?->address ?: 'Alamat sekolah belum dikonfigurasi',
-            'phone' => $website?->phone ?: ($website?->whatsapp ?: '-'),
-            'email' => $website?->email ?: '-',
-            'principal_name' => $website?->principal_name ?: 'Kepala Sekolah',
-        ];
+        return $this->resolveSchoolIdentity();
     }
 
     /**

@@ -204,11 +204,10 @@ class AttendanceService
         $geofence = SchoolGeofence::where('is_active', true)->first();
 
         if (! $geofence) {
-            // Default geofence jika belum di-set
-            $geofence = (object) [
-                'latitude' => -6.2088000,
-                'longitude' => 106.8456000,
-                'radius_meters' => 100,
+            return [
+                'success' => false,
+                'distance_meters' => 0,
+                'message' => 'Titik koordinat geofence sekolah belum dikonfigurasi oleh Admin.',
             ];
         }
 

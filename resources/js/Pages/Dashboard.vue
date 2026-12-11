@@ -11,6 +11,10 @@ const props = defineProps({
     meetings: Array,
     cbtOverview: Object,
     academicYear: String,
+    todayLabel: {
+        type: String,
+        default: '',
+    },
 });
 
 const selectedTab = ref('schedule');
@@ -316,7 +320,7 @@ const todayLessons = computed(() => props.schedule ?? []);
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">({{ stats.classes_count }} Rombel Kelas)</span>
                     </div>
                     <div class="mt-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                        ✓ 1 Kelas telah selesai diajar
+                        ✓ {{ schedule.filter((s) => s.status === 'Selesai').length }} Sesi selesai hari ini
                     </div>
                 </div>
 
@@ -335,7 +339,7 @@ const todayLessons = computed(() => props.schedule ?? []);
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">({{ stats.homeroom_students }} Siswa)</span>
                     </div>
                     <div class="mt-2 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
-                        Rekayasa Perangkat Lunak
+                        {{ stats.homeroom_department || 'Kelas Binaan Aktif' }}
                     </div>
                 </div>
 
@@ -371,8 +375,8 @@ const todayLessons = computed(() => props.schedule ?? []);
                         <span class="text-2xl font-black text-amber-600 dark:text-amber-400">{{ stats.pending_assignments }}</span>
                         <span class="text-xs text-gray-500 dark:text-gray-400 ml-2">Pengumpulan Siswa</span>
                     </div>
-                    <div class="mt-2 text-xs text-amber-700 dark:text-amber-300 font-medium">
-                        Modul Pemrograman Web
+                    <div class="mt-2 text-xs text-amber-700 dark:text-amber-300 font-medium truncate">
+                        {{ stats.latest_learning_title || 'Tugas Siswa Menunggu Koreksi' }}
                     </div>
                 </div>
             </div>
@@ -389,14 +393,17 @@ const todayLessons = computed(() => props.schedule ?? []);
                                 </svg>
                                 Jadwal Mengajar Hari Ini
                             </h2>
-                            <p class="text-xs text-gray-500 dark:text-gray-400">Senin, Semester Ganjil 2024/2025</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ todayLabel || 'Hari Ini' }}, TA {{ academicYear }}</p>
                         </div>
                         <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold dark:bg-indigo-950 dark:text-indigo-300">
-                            3 Sesi Kelas
+                            {{ schedule.length }} Sesi Kelas
                         </span>
                     </div>
 
-                    <div class="space-y-3">
+                    <div v-if="!schedule.length" class="p-6 rounded-xl border border-dashed border-gray-200 dark:border-gray-700 text-center text-xs text-gray-500 dark:text-gray-400">
+                        Belum ada jadwal mengajar untuk hari ini.
+                    </div>
+                    <div v-else class="space-y-3">
                         <div
                             v-for="(item, idx) in schedule"
                             :key="idx"
@@ -463,7 +470,7 @@ const todayLessons = computed(() => props.schedule ?? []);
                             <span class="text-[11px] font-mono text-emerald-600 font-semibold dark:text-emerald-400">14ms Latency</span>
                         </div>
 
-                        <div class="rounded-xl bg-slate-900 text-white p-4 space-y-2">
+                        <div v-if="cbtOverview?.active_exams_count" class="rounded-xl bg-slate-900 text-white p-4 space-y-2">
                             <div class="text-xs font-bold text-indigo-300">{{ cbtOverview.connected_node }}</div>
                             <div class="text-sm font-bold text-white leading-tight">{{ cbtOverview.latest_exam_title }}</div>
                             <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-xs">
@@ -474,6 +481,9 @@ const todayLessons = computed(() => props.schedule ?? []);
                                 <span class="text-slate-400">Jawaban Terkirim:</span>
                                 <span class="font-bold text-emerald-400">{{ cbtOverview.submitted_count }} / {{ cbtOverview.total_candidates }} Siswa</span>
                             </div>
+                        </div>
+                        <div v-else class="rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 p-4 text-xs text-slate-500 dark:text-slate-400">
+                            Belum ada ujian CBT aktif saat ini ({{ cbtOverview?.connected_node || 'Standby' }}).
                         </div>
 
                         <div class="mt-3">
@@ -497,10 +507,10 @@ const todayLessons = computed(() => props.schedule ?? []);
 
                         <div class="space-y-3">
                             <div class="p-3 rounded-xl bg-gray-50 dark:bg-gray-900/40 border border-gray-200/60 dark:border-gray-700/60">
-                                <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug">Modul Pemrograman Web & Mobile Devices</div>
-                                <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Kelas X - RPL 1 • 36 Siswa Terdaftar</div>
+                                <div class="text-xs font-bold text-gray-900 dark:text-white leading-snug">{{ stats.latest_learning_title }}</div>
+                                <div class="text-[11px] text-gray-500 dark:text-gray-400 mt-1">Kelas Binaan: {{ stats.homeroom_class }} &bull; {{ stats.homeroom_students }} Siswa</div>
                                 <div class="mt-2 flex items-center justify-between pt-1.5 border-t border-gray-200/40 dark:border-gray-700/40 text-[10px]">
-                                    <span class="text-emerald-600 dark:text-emerald-400 font-semibold">12 Tugas Menunggu Penilaian</span>
+                                    <span class="text-emerald-600 dark:text-emerald-400 font-semibold">{{ stats.pending_assignments }} Tugas Menunggu Penilaian</span>
                                     <Link :href="route('academic.learning.index')" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">
                                         Buka LMS
                                     </Link>

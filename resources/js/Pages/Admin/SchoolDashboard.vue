@@ -398,6 +398,11 @@ onUnmounted(() => {
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 dark:divide-slate-700/60">
+                                <tr v-if="!recentAttendances.length">
+                                    <td colspan="5" class="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                                        Belum ada aktivitas presensi yang tercatat.
+                                    </td>
+                                </tr>
                                 <tr v-for="att in recentAttendances" :key="att.id" class="hover:bg-gray-50/60 dark:hover:bg-slate-750/50 transition">
                                     <td class="py-3.5 font-bold text-gray-900 dark:text-white flex items-center gap-2.5">
                                         <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-black text-xs shrink-0">
@@ -450,6 +455,11 @@ onUnmounted(() => {
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 dark:divide-slate-700/60">
+                                <tr v-if="!recentPayments.length">
+                                    <td colspan="6" class="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                                        Belum ada transaksi pembayaran SPP yang tercatat.
+                                    </td>
+                                </tr>
                                 <tr v-for="pay in recentPayments" :key="pay.id" class="hover:bg-gray-50/60 dark:hover:bg-slate-750/50 transition">
                                     <td class="py-3.5 font-bold text-gray-900 dark:text-white">
                                         {{ pay.student_name }}
@@ -487,7 +497,10 @@ onUnmounted(() => {
 
                 <!-- Tab 3: Pending E-Leaves -->
                 <div v-show="activeTab === 'leaves'" class="p-6">
-                    <div class="space-y-3">
+                    <div v-if="!pendingLeaves.length" class="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                        Tidak ada pengajuan izin / sakit yang menunggu verifikasi.
+                    </div>
+                    <div v-else class="space-y-3">
                         <div
                             v-for="leave in pendingLeaves"
                             :key="leave.id"
@@ -522,7 +535,10 @@ onUnmounted(() => {
 
                 <!-- Tab 4: Classrooms Overview -->
                 <div v-show="activeTab === 'classrooms'" class="p-6">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div v-if="!classroomsOverview.length" class="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                        Belum ada data rombongan belajar yang dibuat.
+                    </div>
+                    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         <div
                             v-for="cls in classroomsOverview"
                             :key="cls.id"

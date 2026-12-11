@@ -354,4 +354,75 @@ class TeacherMobileAndPwaTest extends TestCase
                 ->where('finances.recent_proofs.0.status', 'pending')
             );
     }
+
+    public function test_gps_attendance_requires_configured_geofence_and_dashboards_do_not_expose_fake_metrics(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(RoleName::Admin->value);
+
+        $teacher = User::factory()->create();
+        $teacher->assignRole(RoleName::Teacher->value);
+
+        $studentUser = User::factory()->create(['name' => 'Siswa KTS']);
+        $studentUser->assignRole(RoleName::Student->value);
+
+        SchoolWebsite::create([
+            'school_name' => 'SMK Negeri Merdeka',
+            'npsn' => '20209988',
+            'address' => 'Jl. Merdeka No. 1',
+            'principal_name' => 'Dra. Sri Lestari, M.Pd',
+        ]);
+
+        // 1. GPS presensi saat geofence belum dikonfigurasi harus ditolak bersih tanpa koordinat default Jakarta
+        $this->actingAs($teacher)->get(route('attendance.gps.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Attendance/GpsFaceAttendance')
+                ->where('geofence.is_configured', false)
+            );
+
+        $this->actingAs($teacher)->post(route('attendance.gps.store'), [
+            'latitude' => -6.2088,
+            'longitude' => 106.8456,
+        ])->assertSessionHasErrors('location');
+
+        // 2. Dashboard Admin & Guru memakai data nyata (0/kosong saat belum ada data) dan nama sekolah dinamis
+        $this->actingAs($admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/SchoolDashboard')
+                ->where('school.name', 'SMK Negeri Merdeka')
+                ->where('school.npsn', '20209988')
+                ->where('kpi.total_students', 0)
+                ->where('kpi.finance.collected', 0)
+                ->has('recentAttendances', 0)
+                ->has('recentPayments', 0)
+            );
+
+        $this->actingAs($teacher)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard')
+                ->where('stats.total_teaching_hours', 0)
+                ->where('cbtOverview.active_exams_count', 0)
+                ->has('schedule', 0)
+            );
+
+        // 3. KTS Preview memakai identitas sekolah dinamis dari SchoolWebsite
+        StudentProfile::create([
+            'user_id' => $studentUser->id,
+            'nisn' => '0011229900',
+            'full_name' => 'Siswa KTS',
+            'gender' => 'L',
+        ]);
+
+        $this->actingAs($studentUser)->get(route('kts.preview'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Attendance/KtsCardPreview')
+                ->where('school.name', 'SMK Negeri Merdeka')
+                ->where('school.npsn', '20209988')
+                ->where('template.signatory_name', 'Dra. Sri Lestari, M.Pd')
+            );
+    }
 }

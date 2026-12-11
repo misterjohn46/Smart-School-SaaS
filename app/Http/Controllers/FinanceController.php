@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
 use App\Models\FeeCategory;
@@ -25,6 +26,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinanceController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Disk penyimpanan bukti transfer. Lihat config/filesystems.php - disk ini
      * tidak disajikan lewat rute bawaan framework.
@@ -181,6 +184,8 @@ class FinanceController extends Controller
 
         $terbilangText = FinanceService::terbilang((float) $payment->amount);
 
+        $schoolIdentity = $this->resolveSchoolIdentity($payment->user);
+
         return Inertia::render('Finance/ReceiptPrint', [
             'payment' => [
                 'id' => $payment->id,
@@ -209,12 +214,12 @@ class FinanceController extends Controller
                 }),
             ],
             'school' => [
-                'name' => 'SMK INFORMATIKA TERPADU',
-                'npsn' => '20104567',
-                'address' => 'Jl. Pendidikan Terpadu No. 128, Gedung A-B, Jakarta',
-                'phone' => '(021) 7890-1234',
-                'email' => 'finance@smkinformatika.sch.id',
-                'treasurer' => 'Hj. Ratna Sari, S.E., M.M.',
+                'name' => $schoolIdentity['name'],
+                'npsn' => $schoolIdentity['npsn'],
+                'address' => $schoolIdentity['address'],
+                'phone' => $schoolIdentity['phone'],
+                'email' => $schoolIdentity['email'],
+                'treasurer' => $payment->user?->name ?? 'Bendahara Sekolah',
             ],
         ]);
     }

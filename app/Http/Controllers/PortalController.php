@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\CbtExam;
 use App\Models\LessonSchedule;
 use App\Models\Payment;
 use App\Models\SchoolMeeting;
-use App\Models\SchoolWebsite;
 use App\Models\StudentBill;
 use App\Models\StudentProfile;
 use App\Models\StudentViolation;
 use App\Models\StudentWallet;
-use App\Models\Tenant;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PortalController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Dashboard Portal Siswa (Mobile-First)
      */
@@ -161,7 +161,7 @@ class PortalController extends Controller
                 'classroom' => $profile?->classroom?->name ?? 'Belum Ditempatkan',
                 'department' => $profile?->classroom?->department?->name ?? '-',
                 'homeroom_teacher' => $profile?->classroom?->homeroomTeacher?->name ?? 'Belum Ditentukan',
-                'school_name' => $this->resolveSchoolName($user),
+                'school_name' => $this->resolveSchoolIdentity($user)['name'],
             ],
             'attendance' => $attendanceToday,
             'schedule' => $todaySchedule,
@@ -321,27 +321,6 @@ class PortalController extends Controller
                 'status' => $v->status,
             ];
         })->values()->all();
-    }
-
-    private function resolveSchoolName(?User $user): string
-    {
-        $websiteName = trim((string) (SchoolWebsite::first()?->school_name ?? ''));
-        if ($websiteName !== '') {
-            return $websiteName;
-        }
-
-        $tenant = (function_exists('tenant') && tenant())
-            ? tenant()
-            : ($user?->tenant_id ? Tenant::find($user->tenant_id) : Tenant::first());
-
-        if ($tenant instanceof Tenant) {
-            $tenantName = trim((string) ($tenant->name ?? ''));
-            if ($tenantName !== '') {
-                return $tenantName;
-            }
-        }
-
-        return (string) config('app.name', 'SIAKAD & LMS Terpadu');
     }
 
     /**

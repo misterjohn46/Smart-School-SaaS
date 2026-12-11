@@ -39,11 +39,23 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
 };
 
 const getLocation = () => {
-    locating.value = true;
     locationError.value = null;
+
+    if (!props.geofence?.is_configured) {
+        locating.value = false;
+        isWithinRadius.value = false;
+        distanceMeters.value = null;
+        form.latitude = '';
+        form.longitude = '';
+        locationError.value = 'Titik koordinat geofence sekolah belum diatur oleh Admin. Hubungi operator sekolah.';
+        return;
+    }
+
+    locating.value = true;
 
     if (!navigator.geolocation) {
         locationError.value = 'Perangkat Anda tidak mendukung geolokasi GPS.';
+        isWithinRadius.value = false;
         locating.value = false;
         return;
     }
@@ -68,16 +80,19 @@ const getLocation = () => {
         },
         (error) => {
             locating.value = false;
-            // Fallback simulasi radius untuk pengujian di lingkungan dev desktop
-            userCoords.value = {
-                lat: props.geofence.latitude,
-                lng: props.geofence.longitude,
-                accuracy: 10,
-            };
-            form.latitude = props.geofence.latitude;
-            form.longitude = props.geofence.longitude;
-            distanceMeters.value = 15;
-            isWithinRadius.value = true;
+            userCoords.value = null;
+            form.latitude = '';
+            form.longitude = '';
+            distanceMeters.value = null;
+            isWithinRadius.value = false;
+
+            if (error?.code === 1) {
+                locationError.value = 'Izin akses lokasi GPS ditolak. Aktifkan izin lokasi browser lalu tekan Segarkan GPS.';
+            } else if (error?.code === 2) {
+                locationError.value = 'Sinyal lokasi GPS tidak tersedia. Pastikan GPS perangkat dalam keadaan aktif.';
+            } else {
+                locationError.value = 'Gagal mendeteksi koordinat GPS tepat waktu. Silakan tekan Segarkan GPS.';
+            }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
@@ -249,6 +264,8 @@ onUnmounted(() => {
                                 >
                                     <span class="w-2 h-2 rounded-full" :class="isWithinRadius ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'"></span>
                                     <span v-if="locating">Mencari Koordinat GPS...</span>
+                                    <span v-else-if="!geofence?.is_configured">Geofence Belum Diatur</span>
+                                    <span v-else-if="distanceMeters === null">Lokasi GPS Belum Terdeteksi</span>
                                     <span v-else-if="isWithinRadius">Di Dalam Radius ({{ distanceMeters }}m)</span>
                                     <span v-else>Di Luar Radius ({{ distanceMeters }}m &gt; {{ geofence.radius_meters }}m)</span>
                                 </div>
@@ -298,10 +315,10 @@ onUnmounted(() => {
                         <button
                             type="button"
                             @click="submitAttendance"
-                            :disabled="form.processing || !isWithinRadius"
+                            :disabled="form.processing || locating || !geofence?.is_configured || !isWithinRadius || !form.latitude || !form.longitude"
                             class="w-full py-3 rounded-2xl font-bold text-sm shadow-sm transition flex items-center justify-center gap-2"
                             :class="[
-                                isWithinRadius
+                                geofence?.is_configured && isWithinRadius && form.latitude && form.longitude
                                     ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer'
                                     : 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
                             ]"
@@ -311,6 +328,8 @@ onUnmounted(() => {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                             </svg>
                             <span v-if="form.processing">Memproses Presensi...</span>
+                            <span v-else-if="!geofence?.is_configured">Geofence Belum Dikonfigurasi</span>
+                            <span v-else-if="distanceMeters === null">Aktifkan GPS untuk Presensi</span>
                             <span v-else-if="isWithinRadius">Ambil Swafoto &amp; Hadir Sekarang</span>
                             <span v-else>Di Luar Radius Area Sekolah</span>
                         </button>
