@@ -4,6 +4,7 @@ use App\Http\Controllers\AcademicReportController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceSettingController;
+use App\Http\Controllers\BukuIndukController;
 use App\Http\Controllers\CanteenController;
 use App\Http\Controllers\CbtController;
 use App\Http\Controllers\Central\PlanManagementController;
@@ -195,6 +196,15 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
     Route::put('/academic/students/{id}', [StudentController::class, 'update'])->name('academic.students.update');
     Route::delete('/academic/students/{id}', [StudentController::class, 'destroy'])->name('academic.students.destroy');
     Route::post('/academic/students/{id}/reset-password', [StudentController::class, 'resetPassword'])->name('academic.students.reset-password');
+
+    // Buku Induk Siswa Digital (Arsip Biodata, Nilai Lintas Semester, Mutasi, & PDF Resmi)
+    Route::get('/academic/buku-induk', [BukuIndukController::class, 'index'])->name('academic.buku-induk.index');
+    Route::get('/academic/buku-induk/export', [BukuIndukController::class, 'exportCsv'])->name('academic.buku-induk.export');
+    Route::get('/academic/buku-induk/{hashId}', [BukuIndukController::class, 'show'])->name('academic.buku-induk.show');
+    Route::post('/academic/buku-induk/{hashId}', [BukuIndukController::class, 'update'])->name('academic.buku-induk.update');
+    Route::get('/academic/buku-induk/{hashId}/photo', [BukuIndukController::class, 'photo'])->name('academic.buku-induk.photo');
+    Route::get('/academic/buku-induk/{hashId}/pdf', [BukuIndukController::class, 'printPdf'])->name('academic.buku-induk.pdf');
+    Route::post('/academic/buku-induk/{hashId}/mutations', [BukuIndukController::class, 'storeMutation'])->name('academic.buku-induk.mutations.store');
 
     // Master Data Tahun Ajaran & Semester
     Route::get('/academic/academic-years', [AcademicYearController::class, 'index'])->name('academic.academic-years.index');

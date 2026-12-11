@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\StudentMutation;
 use App\Models\StudentProfile;
 use App\Models\StudentWallet;
 use App\Models\User;
@@ -426,20 +428,48 @@ class StudentController extends Controller
         }
 
         $clearClassroom = $request->boolean('clear_classroom_on_graduate', true);
+        $targetClassroom = $targetClassroomId ? Classroom::find($targetClassroomId) : null;
+        $activeYearId = AcademicYear::where('is_active', true)->value('id');
+        $recorderId = $request->user()?->id;
 
-        DB::transaction(function () use ($students, $action, $targetClassroomId, $clearClassroom): void {
-            foreach ($students as $student) {
+        DB::transaction(function () use ($students, $action, $targetClassroomId, $clearClassroom, $targetClassroom, $activeYearId, $recorderId): void {
+            foreach ($students->load('classroom') as $student) {
+                $fromClass = $student->classroom?->name;
+
                 if ($action === 'promote') {
                     $student->update([
                         'classroom_id' => $targetClassroomId,
                         'academic_status' => 'active',
                         'graduated_at' => null,
                     ]);
+
+                    StudentMutation::create([
+                        'student_profile_id' => $student->id,
+                        'academic_year_id' => $activeYearId,
+                        'mutation_type' => 'naik_kelas',
+                        'effective_date' => now()->toDateString(),
+                        'from_classroom' => $fromClass,
+                        'to_classroom' => $targetClassroom?->name,
+                        'reason' => 'Kenaikan kelas / perpindahan rombel massal',
+                        'recorded_by_user_id' => $recorderId,
+                    ]);
                 } else {
                     $student->update([
                         'academic_status' => 'graduated',
                         'graduated_at' => now(),
+                        'leaving_date' => now()->toDateString(),
+                        'leaving_reason' => 'Lulus / Tamat Belajar',
                         'classroom_id' => $clearClassroom ? null : $student->classroom_id,
+                    ]);
+
+                    StudentMutation::create([
+                        'student_profile_id' => $student->id,
+                        'academic_year_id' => $activeYearId,
+                        'mutation_type' => 'lulus',
+                        'effective_date' => now()->toDateString(),
+                        'from_classroom' => $fromClass,
+                        'reason' => 'Dinyatakan Lulus / Alumni secara massal',
+                        'recorded_by_user_id' => $recorderId,
                     ]);
                 }
             }

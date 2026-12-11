@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $tenant_id
  * @property string $academic_status
  * @property Carbon|null $graduated_at
+ * @property Carbon|null $admission_date
+ * @property Carbon|null $leaving_date
  */
 class StudentProfile extends Model
 {
@@ -28,6 +30,8 @@ class StudentProfile extends Model
 
     protected $casts = [
         'birth_date' => 'date',
+        'admission_date' => 'date',
+        'leaving_date' => 'date',
         'face_descriptor' => 'array',
         'graduated_at' => 'datetime',
     ];
@@ -78,5 +82,23 @@ class StudentProfile extends Model
     public function studentViolations(): HasMany
     {
         return $this->hasMany(StudentViolation::class, 'student_id');
+    }
+
+    /** @return HasMany<StudentMutation, $this> */
+    public function mutations(): HasMany
+    {
+        return $this->hasMany(StudentMutation::class)->orderByDesc('effective_date')->orderByDesc('id');
+    }
+
+    /** @return HasMany<StudentGrade, $this> */
+    public function grades(): HasMany
+    {
+        return $this->hasMany(StudentGrade::class);
+    }
+
+    /** @return HasMany<StudentReportRemark, $this> */
+    public function reportRemarks(): HasMany
+    {
+        return $this->hasMany(StudentReportRemark::class);
     }
 }

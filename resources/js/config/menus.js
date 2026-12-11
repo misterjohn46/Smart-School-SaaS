@@ -41,6 +41,7 @@ export const adminMenus = [
     { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },
     { label: 'Program Keahlian (Jurusan)', route: 'academic.departments.index', icon: 'academic-cap' },
     { label: 'Data Siswa & Rombel', route: 'academic.students.index', icon: 'users' },
+    { label: 'Buku Induk Siswa', route: 'academic.buku-induk.index', icon: 'book-open' },
     { label: 'Data Guru & PTK', route: 'academic.teachers.index', icon: 'academic-cap' },
     { label: 'Rombel (Kelas)', route: 'academic.classrooms.index', icon: 'rectangle-stack' },
     { label: 'Mata Pelajaran', route: 'academic.subjects.index', icon: 'book-open' },

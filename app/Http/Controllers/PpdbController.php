@@ -9,6 +9,7 @@ use App\Models\Classroom;
 use App\Models\Department;
 use App\Models\PpdbBatch;
 use App\Models\PpdbRegistration;
+use App\Models\StudentMutation;
 use App\Models\StudentProfile;
 use App\Models\StudentWallet;
 use App\Models\User;
@@ -571,9 +572,25 @@ class PpdbController extends Controller
                 'gender' => $reg->gender,
                 'birth_place' => $reg->birth_place,
                 'birth_date' => $reg->birth_date,
+                'religion' => $reg->religion,
+                'previous_school' => $reg->previous_school,
+                'admission_date' => Carbon::now()->toDateString(),
+                'admission_classroom' => $classroom->name,
                 'parent_name' => $reg->parent_name,
                 'parent_phone_wa' => $reg->parent_phone,
                 'address' => $reg->address,
+            ]);
+
+            StudentMutation::create([
+                'tenant_id' => $reg->tenant_id,
+                'student_profile_id' => $profile->id,
+                'academic_year_id' => PpdbBatch::where('id', $reg->ppdb_batch_id)->value('academic_year_id'),
+                'mutation_type' => 'masuk',
+                'effective_date' => Carbon::now()->toDateString(),
+                'from_classroom' => $reg->previous_school,
+                'to_classroom' => $classroom->name,
+                'reason' => "Penerimaan Peserta Didik Baru ({$reg->registration_number})",
+                'recorded_by_user_id' => Auth::id(),
             ]);
 
             // 3. Inisialisasi Dompet Tabungan Digital Siswa
