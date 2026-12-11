@@ -5,7 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Models\AcademicYear;
+use App\Models\CbtBank;
+use App\Models\CbtExam;
+use App\Models\Classroom;
+use App\Models\Department;
+use App\Models\GradeLevel;
+use App\Models\LessonSchedule;
+use App\Models\SchoolWebsite;
 use App\Models\StudentProfile;
+use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -122,6 +131,112 @@ class TeacherMobileAndPwaTest extends TestCase
             ->has('children.0.bills.spp_amount')
             ->has('children.0.bills.savings_balance')
             ->has('children.0.bill_items')
+        );
+    }
+
+    public function test_student_portal_loads_real_schedule_cbt_and_school_name(): void
+    {
+        $studentUser = User::factory()->create(['name' => 'Siswa Uji Nyata']);
+        $studentUser->assignRole(RoleName::Student->value);
+
+        // Saat belum ada data jadwal atau CBT aktif, portal tidak menampilkan data dummy palsu
+        $emptyResponse = $this->actingAs($studentUser)->get(route('portal.student'));
+        $emptyResponse->assertOk();
+        $emptyResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Portal/StudentDashboard')
+            ->has('schedule', 0)
+            ->where('cbtExam.is_active', false)
+            ->where('wallet.balance', 0)
+        );
+
+        SchoolWebsite::create([
+            'school_name' => 'SMA Harapan Bangsa',
+            'npsn' => '20201122',
+        ]);
+
+        $teacher = User::factory()->create(['name' => 'Guru Matematika']);
+        $teacher->assignRole(RoleName::Teacher->value);
+
+        $year = AcademicYear::create([
+            'name' => '2026/2027',
+            'semester' => 'ganjil',
+            'is_active' => true,
+        ]);
+
+        $dept = Department::create([
+            'code' => 'IPA',
+            'name' => 'Ilmu Pengetahuan Alam',
+        ]);
+
+        $level = GradeLevel::create([
+            'name' => 'Tingkat X',
+            'level_numeric' => 10,
+        ]);
+
+        $classroom = Classroom::create([
+            'name' => 'X - IPA 1',
+            'academic_year_id' => $year->id,
+            'department_id' => $dept->id,
+            'grade_level_id' => $level->id,
+            'homeroom_teacher_id' => $teacher->id,
+        ]);
+
+        StudentProfile::create([
+            'user_id' => $studentUser->id,
+            'classroom_id' => $classroom->id,
+            'nisn' => '0055443322',
+            'full_name' => 'Siswa Uji Nyata',
+            'gender' => 'P',
+        ]);
+
+        $subject = Subject::create([
+            'code' => 'MAT-10',
+            'name' => 'Matematika Wajib',
+            'kkm' => 75,
+            'type' => 'umum',
+            'is_active' => true,
+        ]);
+
+        LessonSchedule::create([
+            'academic_year_id' => $year->id,
+            'classroom_id' => $classroom->id,
+            'subject_id' => $subject->id,
+            'teacher_user_id' => $teacher->id,
+            'day_of_week' => 'senin',
+            'start_time' => '07:30',
+            'end_time' => '09:00',
+            'room' => 'Ruang X-IPA-1',
+            'order' => 1,
+            'is_active' => true,
+        ]);
+
+        $bank = CbtBank::create([
+            'title' => 'Bank Soal Matematika',
+            'subject_id' => $subject->id,
+            'teacher_user_id' => $teacher->id,
+            'passing_score' => 75.0,
+            'total_questions' => 10,
+        ]);
+
+        CbtExam::create([
+            'cbt_bank_id' => $bank->id,
+            'classroom_id' => $classroom->id,
+            'title' => 'UH 1 Aljabar',
+            'token' => 'MAT999',
+            'duration_minutes' => 45,
+            'status' => 'ongoing',
+        ]);
+
+        $populatedResponse = $this->actingAs($studentUser)->get(route('portal.student'));
+        $populatedResponse->assertOk();
+        $populatedResponse->assertInertia(fn (Assert $page) => $page
+            ->component('Portal/StudentDashboard')
+            ->where('student.school_name', 'SMA Harapan Bangsa')
+            ->where('weeklySchedule.senin.0.subject', 'Matematika Wajib')
+            ->where('weeklySchedule.senin.0.teacher', 'Guru Matematika')
+            ->where('cbtExam.is_active', true)
+            ->where('cbtExam.title', 'UH 1 Aljabar')
+            ->where('cbtExam.token', 'MAT999')
         );
     }
 }

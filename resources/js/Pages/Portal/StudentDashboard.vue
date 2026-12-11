@@ -1,20 +1,52 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     student: Object,
     attendance: Object,
-    schedule: Array,
+    schedule: {
+        type: Array,
+        default: () => [],
+    },
+    weeklySchedule: {
+        type: Object,
+        default: () => ({}),
+    },
+    todayKey: {
+        type: String,
+        default: 'senin',
+    },
+    todayLabel: {
+        type: String,
+        default: '',
+    },
     wallet: Object,
     cbtExam: Object,
     bkNotes: {
         type: Array,
         default: () => [],
     },
+    finances: {
+        type: Object,
+        default: () => ({ unpaid_count: 0, total_arrears: 0, bills: [] }),
+    },
 });
 
 const activeNav = ref('home');
+const selectedDay = ref(props.todayKey || 'senin');
+
+const dayTabs = [
+    { key: 'senin', label: 'Senin' },
+    { key: 'selasa', label: 'Selasa' },
+    { key: 'rabu', label: 'Rabu' },
+    { key: 'kamis', label: 'Kamis' },
+    { key: 'jumat', label: 'Jumat' },
+    { key: 'sabtu', label: 'Sabtu' },
+];
+
+const selectedDayLessons = computed(() => props.weeklySchedule?.[selectedDay.value] ?? []);
+const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
 </script>
 
 <template>
@@ -52,6 +84,7 @@ const activeNav = ref('home');
 
         <!-- Main Content Area -->
         <main class="max-w-md mx-auto px-4 py-4 space-y-4">
+            <template v-if="activeNav === 'home'">
             <!-- 1. Digital Student ID Card (Glassmorphism) -->
             <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-800 to-slate-900 p-5 shadow-2xl border border-indigo-400/20">
                 <div class="absolute -right-6 -bottom-6 w-32 h-32 bg-indigo-500/20 rounded-full blur-2xl"></div>
@@ -64,7 +97,7 @@ const activeNav = ref('home');
                         <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/20 text-white backdrop-blur-sm">
                             Kartu Pelajar Digital
                         </span>
-                        <h2 class="text-lg font-black text-white mt-1">SMK INFORMATIKA TERPADU</h2>
+                        <h2 class="text-lg font-black text-white mt-1 uppercase">{{ student.school_name || 'Portal Sekolah' }}</h2>
                     </div>
                     <div class="text-right">
                         <span class="text-[11px] font-mono text-indigo-200">RFID SYNC</span>
@@ -125,12 +158,14 @@ const activeNav = ref('home');
                                 </svg>
                             </span>
                         </div>
-                        <div class="text-base font-bold text-amber-400">Rp {{ wallet.balance.toLocaleString('id-ID') }}</div>
-                        <div class="text-[11px] text-slate-400 mt-0.5">Limit/hari: Rp {{ wallet.daily_limit.toLocaleString('id-ID') }}</div>
+                        <div class="text-base font-bold text-amber-400">Rp {{ formatRupiah(wallet?.balance) }}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Limit/hari: Rp {{ formatRupiah(wallet?.daily_limit) }}</div>
                     </div>
                     <div class="mt-3 pt-2 border-t border-slate-700/40 flex justify-between items-center text-[10px]">
                         <span class="text-slate-400">PIN 6-Digit</span>
-                        <span class="text-amber-400 font-semibold cursor-pointer">Bayar QR</span>
+                        <Link :href="route('wallet.index')" class="text-amber-400 hover:text-amber-300 font-semibold">
+                            Dompet &amp; QR &rarr;
+                        </Link>
                     </div>
                 </div>
             </div>
@@ -212,16 +247,22 @@ const activeNav = ref('home');
                         </svg>
                         Jadwal Belajar Hari Ini
                     </h3>
-                    <span class="text-xs text-slate-400">Senin, 15 Sep 2026</span>
+                    <button
+                        type="button"
+                        @click="activeNav = 'schedule'"
+                        class="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+                    >
+                        {{ todayLabel || 'Semua Hari' }} &rarr;
+                    </button>
                 </div>
 
-                <div class="space-y-2.5">
+                <div v-if="schedule.length" class="space-y-2.5">
                     <div
                         v-for="(item, idx) in schedule"
-                        :key="idx"
+                        :key="item.id || idx"
                         class="p-3 rounded-xl bg-slate-900/60 border border-slate-700/40 flex items-center justify-between"
                     >
-                        <div class="flex-1">
+                        <div class="flex-1 min-w-0">
                             <div class="flex items-center gap-2">
                                 <span class="font-mono text-xs font-bold text-indigo-300">{{ item.time }}</span>
                                 <span
@@ -235,10 +276,44 @@ const activeNav = ref('home');
                                     {{ item.status }}
                                 </span>
                             </div>
-                            <div class="text-xs font-bold text-white mt-1">{{ item.subject }}</div>
-                            <div class="text-[11px] text-slate-400 mt-0.5">{{ item.teacher }} • {{ item.room }}</div>
+                            <div class="text-xs font-bold text-white mt-1 truncate">{{ item.subject }}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5 truncate">{{ item.teacher }} &bull; {{ item.room }}</div>
                         </div>
                     </div>
+                </div>
+                <div v-else class="p-3 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs text-slate-400">
+                    Tidak ada jadwal pelajaran untuk hari ini. Ketuk tab <strong class="text-indigo-300">Jadwal</strong> di bawah untuk melihat jadwal mingguan.
+                </div>
+            </div>
+
+            <!-- 4b. Ringkasan Tagihan SPP Siswa -->
+            <div class="rounded-2xl bg-slate-800/60 backdrop-blur-md p-4 border border-slate-700/60">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z" />
+                        </svg>
+                        Status Tagihan &amp; SPP
+                    </h3>
+                    <span
+                        class="text-[10px] px-2 py-0.5 rounded-full font-bold"
+                        :class="finances.unpaid_count > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'"
+                    >
+                        {{ finances.unpaid_count > 0 ? `${finances.unpaid_count} Belum Lunas` : 'Lunas' }}
+                    </span>
+                </div>
+
+                <div class="flex items-center justify-between rounded-xl bg-slate-900/60 border border-slate-700/40 p-3">
+                    <div>
+                        <div class="text-[11px] text-slate-400">Total Tunggakan Aktif</div>
+                        <div class="text-base font-bold text-white mt-0.5">Rp {{ formatRupiah(finances.total_arrears) }}</div>
+                    </div>
+                    <Link
+                        :href="route('wallet.index')"
+                        class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 transition"
+                    >
+                        Lihat Dompet
+                    </Link>
                 </div>
             </div>
 
@@ -283,10 +358,63 @@ const activeNav = ref('home');
                     Tidak ada catatan pelanggaran. Pertahankan kedisiplinan dan prestasimu!
                 </div>
             </div>
+            </template>
+
+            <!-- TAB JADWAL: Jadwal Pelajaran Mingguan (Senin - Sabtu) -->
+            <template v-else-if="activeNav === 'schedule'">
+                <div class="rounded-2xl bg-slate-800/60 backdrop-blur-md p-4 border border-slate-700/60 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-white">Jadwal Pelajaran Kelas</h2>
+                            <p class="text-xs text-slate-400">{{ student.classroom }} &bull; {{ todayLabel }}</p>
+                        </div>
+                        <button
+                            type="button"
+                            @click="activeNav = 'home'"
+                            class="px-3 py-1.5 rounded-xl bg-slate-700/80 hover:bg-slate-700 text-xs font-semibold text-slate-200"
+                        >
+                            Kembali
+                        </button>
+                    </div>
+
+                    <div class="flex gap-1.5 overflow-x-auto pb-1">
+                        <button
+                            v-for="tab in dayTabs"
+                            :key="tab.key"
+                            type="button"
+                            @click="selectedDay = tab.key"
+                            class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition"
+                            :class="selectedDay === tab.key
+                                ? 'bg-indigo-600 text-white shadow'
+                                : 'bg-slate-900/70 text-slate-400 hover:text-white border border-slate-700/60'"
+                        >
+                            {{ tab.label }}
+                        </button>
+                    </div>
+
+                    <div v-if="selectedDayLessons.length" class="space-y-2.5">
+                        <div
+                            v-for="(item, idx) in selectedDayLessons"
+                            :key="item.id || idx"
+                            class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-700/50 space-y-1"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono text-xs font-bold text-indigo-300">{{ item.time }}</span>
+                                <span class="text-[11px] text-slate-400">{{ item.room }}</span>
+                            </div>
+                            <div class="text-sm font-bold text-white">{{ item.subject }}</div>
+                            <div class="text-xs text-slate-400">{{ item.teacher }}</div>
+                        </div>
+                    </div>
+                    <div v-else class="p-4 rounded-xl bg-slate-900/40 border border-slate-700/40 text-xs text-slate-400 text-center">
+                        Belum ada jadwal pelajaran untuk hari {{ dayTabs.find((d) => d.key === selectedDay)?.label }}.
+                    </div>
+                </div>
+            </template>
         </main>
 
         <!-- Bottom Navigation Bar (Mobile Native Look) -->
-        <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 px-4 py-2">
+        <nav class="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
             <div class="max-w-md mx-auto flex justify-around items-center">
                 <button
                     type="button"
@@ -320,16 +448,15 @@ const activeNav = ref('home');
                     <span class="text-[10px] font-medium mt-1">CBT Ujian</span>
                 </Link>
 
-                <button
-                    type="button"
-                    @click="activeNav = 'kantin'"
-                    :class="['flex flex-col items-center py-1 px-3 rounded-lg transition', activeNav === 'kantin' ? 'text-indigo-400' : 'text-slate-400 hover:text-slate-200']"
+                <Link
+                    :href="route('canteen.index')"
+                    class="flex flex-col items-center py-1 px-3 rounded-lg text-slate-400 hover:text-indigo-400 transition"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                     </svg>
                     <span class="text-[10px] font-medium mt-1">E-Kantin</span>
-                </button>
+                </Link>
             </div>
         </nav>
     </div>

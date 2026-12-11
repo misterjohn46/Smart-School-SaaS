@@ -6,11 +6,16 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
 use App\Models\Attendance;
+use App\Models\CbtExam;
+use App\Models\LessonSchedule;
 use App\Models\SchoolMeeting;
+use App\Models\SchoolWebsite;
 use App\Models\StudentBill;
 use App\Models\StudentProfile;
 use App\Models\StudentViolation;
 use App\Models\StudentWallet;
+use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,30 +34,61 @@ class PortalController extends Controller
             ->where('user_id', $user->id)
             ->first();
 
-        // Data dummy dinamis untuk demonstrasi interaktif
-        $todaySchedule = [
-            [
-                'time' => '07:15 - 08:45',
-                'subject' => 'Pemrograman Web & Mobile Devices',
-                'teacher' => 'Bpk. Ahmad Fauzi, S.Pd',
-                'room' => 'Lab Komputer RPL 1',
-                'status' => 'Selesai',
-            ],
-            [
-                'time' => '09:00 - 10:30',
-                'subject' => 'Basis Data & Big Data Analysis',
-                'teacher' => 'Ibu Sri Wahyuni, M.Kom',
-                'room' => 'Lab Komputer RPL 2',
-                'status' => 'Berlangsung',
-            ],
-            [
-                'time' => '10:45 - 12:15',
-                'subject' => 'Matematika Terapan & Diskrit',
-                'teacher' => 'Drs. H. Mulyono',
-                'room' => 'Ruang Teori X-1',
-                'status' => 'Mendatang',
-            ],
+        $dayMap = [
+            1 => 'senin',
+            2 => 'selasa',
+            3 => 'rabu',
+            4 => 'kamis',
+            5 => 'jumat',
+            6 => 'sabtu',
         ];
+        $todayKey = $dayMap[now()->dayOfWeek] ?? null;
+        $nowHi = now()->format('H:i');
+
+        $weeklySchedule = array_fill_keys(array_values($dayMap), []);
+        $todaySchedule = [];
+
+        if ($profile?->classroom_id) {
+            $classroomSchedules = LessonSchedule::with(['subject', 'teacher'])
+                ->where('classroom_id', $profile->classroom_id)
+                ->active()
+                ->orderBy('order')
+                ->orderBy('start_time')
+                ->get();
+
+            foreach ($classroomSchedules as $lesson) {
+                $dayKey = strtolower((string) $lesson->day_of_week);
+                if (! array_key_exists($dayKey, $weeklySchedule)) {
+                    continue;
+                }
+
+                $startHi = substr((string) $lesson->start_time, 0, 5);
+                $endHi = substr((string) $lesson->end_time, 0, 5);
+
+                $status = 'Mendatang';
+                if ($dayKey === $todayKey) {
+                    if ($nowHi >= $endHi) {
+                        $status = 'Selesai';
+                    } elseif ($nowHi >= $startHi) {
+                        $status = 'Berlangsung';
+                    }
+                }
+
+                $item = [
+                    'id' => $lesson->id,
+                    'time' => $lesson->time_slot,
+                    'subject' => $lesson->subject?->name ?? 'Mata Pelajaran',
+                    'teacher' => $lesson->teacher?->name ?? 'Guru Pengajar',
+                    'room' => $lesson->room ?: 'Ruang Kelas',
+                    'status' => $status,
+                ];
+
+                $weeklySchedule[$dayKey][] = $item;
+                if ($dayKey === $todayKey) {
+                    $todaySchedule[] = $item;
+                }
+            }
+        }
 
         $todayAttendance = Attendance::where('user_id', $user->id)
             ->whereDate('date', now()->toDateString())
@@ -61,17 +97,17 @@ class PortalController extends Controller
         $attendanceToday = [
             'status' => $todayAttendance ? ucfirst($todayAttendance->status) : 'Belum Presensi',
             'check_in_time' => $todayAttendance?->time_in ? date('H:i', strtotime($todayAttendance->time_in)).' WIB' : '-',
-            'method' => $todayAttendance?->method ? strtoupper($todayAttendance->method) : 'RFID Gate Standalone (ESP32)',
-            'rfid_uid' => $profile?->rfid_uid ?? 'RFID-SISWA-001',
+            'method' => $todayAttendance?->method ? strtoupper($todayAttendance->method) : 'RFID / GPS Presensi',
+            'rfid_uid' => $profile?->rfid_uid ?? '-',
         ];
 
         // Ambil Dompet Siswa dari database
         $studentWallet = $profile ? StudentWallet::where('student_profile_id', $profile->id)->first() : null;
         $wallet = [
-            'balance' => (float) ($studentWallet?->balance ?? 85000),
-            'daily_limit' => (float) ($studentWallet?->daily_limit ?? 50000),
+            'balance' => (float) ($studentWallet?->balance ?? 0),
+            'daily_limit' => (float) ($studentWallet?->daily_limit ?? 0),
             'spent_today' => (float) ($studentWallet?->spent_today ?? 0),
-            'account_number' => $studentWallet?->account_number ?? 'WAL-0051234567',
+            'account_number' => $studentWallet?->account_number ?? '-',
         ];
 
         // Ambil Tagihan SPP Siswa dari database
@@ -79,13 +115,36 @@ class PortalController extends Controller
         $unpaidBillsCount = $studentBills->whereIn('status', ['unpaid', 'partial'])->count();
         $totalArrears = $studentBills->whereIn('status', ['unpaid', 'partial'])->sum(fn ($b) => $b->remaining_amount);
 
-        $cbtExam = [
+        // Ambil ujian CBT aktif / terjadwal untuk kelas siswa
+        $activeExam = $profile ? CbtExam::where(function ($q) use ($profile) {
+            $q->whereNull('classroom_id')
+                ->orWhere('classroom_id', $profile->classroom_id);
+        })
+            ->whereIn('status', ['published', 'ongoing'])
+            ->with(['bank.subject', 'submissions' => fn ($q) => $q->where('student_profile_id', $profile->id)])
+            ->orderByRaw("CASE WHEN status = 'ongoing' THEN 0 ELSE 1 END")
+            ->latest('id')
+            ->first() : null;
+
+        $activeExamSub = $activeExam?->submissions->first();
+        $cbtExam = $activeExam ? [
             'is_active' => true,
-            'title' => 'Simulasi Penilaian Akhir Semester (PAS)',
-            'subject' => 'Pemrograman Web',
-            'duration_minutes' => 90,
-            'token' => 'SMK-BISA',
-            'mode' => 'Semi-Offline ANBK & Exambro APK',
+            'id' => $activeExam->id,
+            'title' => $activeExam->title,
+            'subject' => $activeExam->bank?->subject?->name ?? 'Mata Pelajaran',
+            'duration_minutes' => $activeExam->duration_minutes,
+            'token' => $activeExam->token,
+            'mode' => $activeExam->status === 'ongoing' ? 'Sedang Berlangsung' : 'Siap Dikerjakan',
+            'student_status' => $activeExamSub ? ($activeExamSub->status === 'in_progress' ? 'in_progress' : 'completed') : 'ready',
+        ] : [
+            'is_active' => false,
+            'id' => null,
+            'title' => null,
+            'subject' => null,
+            'duration_minutes' => 0,
+            'token' => null,
+            'mode' => null,
+            'student_status' => null,
         ];
 
         $activeYear = AcademicYear::where('is_active', true)->first();
@@ -96,13 +155,17 @@ class PortalController extends Controller
                 'id' => $profile?->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'nisn' => $profile?->nisn ?? $user->nisn ?? '0051234567',
-                'classroom' => $profile?->classroom?->name ?? 'X - RPL 1',
-                'department' => $profile?->classroom?->department?->name ?? 'Rekayasa Perangkat Lunak',
-                'homeroom_teacher' => $profile?->classroom?->homeroomTeacher?->name ?? 'Bpk. Ahmad Fauzi, S.Pd',
+                'nisn' => $profile?->nisn ?? $user->nisn ?? '-',
+                'classroom' => $profile?->classroom?->name ?? 'Belum Ditempatkan',
+                'department' => $profile?->classroom?->department?->name ?? '-',
+                'homeroom_teacher' => $profile?->classroom?->homeroomTeacher?->name ?? 'Belum Ditentukan',
+                'school_name' => $this->resolveSchoolName($user),
             ],
             'attendance' => $attendanceToday,
             'schedule' => $todaySchedule,
+            'weeklySchedule' => $weeklySchedule,
+            'todayKey' => $todayKey ?? 'senin',
+            'todayLabel' => now()->translatedFormat('l, d M Y'),
             'wallet' => $wallet,
             'cbtExam' => $cbtExam,
             'bkNotes' => $bkNotes,
@@ -110,6 +173,7 @@ class PortalController extends Controller
                 'unpaid_count' => $unpaidBillsCount,
                 'total_arrears' => (float) $totalArrears,
                 'bills' => $studentBills->map(fn ($b) => [
+                    'id' => $b->id,
                     'title' => $b->title,
                     'amount' => (float) $b->amount,
                     'paid_amount' => (float) $b->paid_amount,
@@ -251,5 +315,26 @@ class PortalController extends Controller
                 'status' => $v->status,
             ];
         })->values()->all();
+    }
+
+    private function resolveSchoolName(?User $user): string
+    {
+        $websiteName = trim((string) (SchoolWebsite::first()?->school_name ?? ''));
+        if ($websiteName !== '') {
+            return $websiteName;
+        }
+
+        $tenant = (function_exists('tenant') && tenant())
+            ? tenant()
+            : ($user?->tenant_id ? Tenant::find($user->tenant_id) : Tenant::first());
+
+        if ($tenant instanceof Tenant) {
+            $tenantName = trim((string) ($tenant->name ?? ''));
+            if ($tenantName !== '') {
+                return $tenantName;
+            }
+        }
+
+        return (string) config('app.name', 'SIAKAD & LMS Terpadu');
     }
 }
