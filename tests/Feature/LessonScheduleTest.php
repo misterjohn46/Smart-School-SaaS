@@ -346,7 +346,6 @@ class LessonScheduleTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Academic/Schedules')
-            ->where('isMockup', false)
             ->where('schedules.senin', [])
             ->where('schedules.selasa', [])
             ->where('schedules.rabu', [])

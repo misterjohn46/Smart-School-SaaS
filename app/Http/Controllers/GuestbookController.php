@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\SchoolGuestbookEntry;
-use App\Models\SchoolWebsite;
-use App\Models\Tenant;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +23,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GuestbookController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Dashboard Resepsionis & Admin Buku Tamu Digital.
      */
@@ -77,7 +78,7 @@ class GuestbookController extends Controller
                 'date_from' => $dateFrom,
                 'date_to' => $dateTo,
             ],
-            'schoolInfo' => $this->resolveSchoolInfo(),
+            'schoolInfo' => $this->resolveSchoolIdentity(),
             'flashStatus' => $request->session()->get('status'),
         ]);
     }
@@ -164,7 +165,7 @@ class GuestbookController extends Controller
             ->limit(300)
             ->get();
 
-        $schoolInfo = $this->resolveSchoolInfo();
+        $schoolInfo = $this->resolveSchoolIdentity();
 
         $pdf = Pdf::loadView('pdf.guestbook-report', [
             'schoolInfo' => $schoolInfo,
@@ -199,7 +200,7 @@ class GuestbookController extends Controller
             ]);
 
         return Inertia::render('Public/GuestbookKiosk', [
-            'schoolInfo' => $this->resolveSchoolInfo(),
+            'schoolInfo' => $this->resolveSchoolIdentity(),
             'staffHosts' => $staffHosts,
             'currentlyInCount' => SchoolGuestbookEntry::where('status', 'checked_in')->count(),
             'todayCount' => SchoolGuestbookEntry::whereDate('checked_in_at', now()->toDateString())->count(),
@@ -438,28 +439,6 @@ class GuestbookController extends Controller
             'recorded_by' => $entry->recordedBy?->name ?? 'Kios Lobi Mandiri',
             'checked_out_by' => $entry->checkedOutBy?->name,
             'notes' => $entry->notes,
-        ];
-    }
-
-    /**
-     * Ambil identitas resmi sekolah untuk tampilan lobi & laporan PDF.
-     *
-     * @return array{name: string, npsn: string, address: string, phone: string, email: string, principal_name: string}
-     */
-    private function resolveSchoolInfo(): array
-    {
-        $website = SchoolWebsite::first();
-        $tenant = tenant();
-        $tenantName = $tenant instanceof Tenant ? (string) ($tenant->name ?? '') : '';
-        $tenantNpsn = $tenant instanceof Tenant ? (string) ($tenant->npsn ?? '') : '';
-
-        return [
-            'name' => $website?->school_name ?: ($tenantName !== '' ? $tenantName : 'Sekolah'),
-            'npsn' => $website?->npsn ?: ($tenantNpsn !== '' ? $tenantNpsn : '-'),
-            'address' => $website?->address ?: 'Alamat sekolah belum dikonfigurasi',
-            'phone' => $website?->phone ?: ($website?->whatsapp ?: '-'),
-            'email' => $website?->email ?: '-',
-            'principal_name' => $website?->principal_name ?: 'Kepala Sekolah',
         ];
     }
 }

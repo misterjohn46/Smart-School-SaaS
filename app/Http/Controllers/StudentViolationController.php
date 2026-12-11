@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
-use App\Models\SchoolWebsite;
 use App\Models\StudentProfile;
 use App\Models\StudentViolation;
-use App\Models\Tenant;
 use App\Models\ViolationCategory;
 use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
@@ -22,6 +21,8 @@ use Inertia\Response;
 
 class StudentViolationController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Dashboard & Tampilan Terpadu Kedisiplinan Siswa, Tata Tertib & Konseling BK (Vue 3 SPA)
      */
@@ -244,7 +245,7 @@ class StudentViolationController extends Controller
                 'date_to' => $dateTo,
             ],
             'stats' => $stats,
-            'schoolInfo' => $this->resolveSchoolInfo(),
+            'schoolInfo' => $this->resolveSchoolIdentity(),
         ]);
     }
 
@@ -446,7 +447,7 @@ class StudentViolationController extends Controller
             $warningLabel = 'Surat Peringatan 1 (SP 1) - Peringatan Tertulis';
         }
 
-        $schoolInfo = $this->resolveSchoolInfo();
+        $schoolInfo = $this->resolveSchoolIdentity();
         $letterNumber = sprintf(
             '421.3/%03d-BK/%s/%s',
             $student->id,
@@ -469,27 +470,5 @@ class StudentViolationController extends Controller
         $fileName = 'Surat_Panggilan_BK_'.trim((string) $safeSlug, '-').'.pdf';
 
         return $pdf->stream($fileName);
-    }
-
-    /**
-     * Ambil identitas resmi sekolah untuk kop surat & laporan BK.
-     *
-     * @return array{name: string, npsn: string, address: string, phone: string, email: string, principal_name: string}
-     */
-    private function resolveSchoolInfo(): array
-    {
-        $website = SchoolWebsite::first();
-        $tenant = tenant();
-        $tenantName = $tenant instanceof Tenant ? (string) ($tenant->name ?? '') : '';
-        $tenantNpsn = $tenant instanceof Tenant ? (string) ($tenant->npsn ?? '') : '';
-
-        return [
-            'name' => $website?->school_name ?: ($tenantName !== '' ? $tenantName : 'Sekolah'),
-            'npsn' => $website?->npsn ?: ($tenantNpsn !== '' ? $tenantNpsn : '-'),
-            'address' => $website?->address ?: 'Alamat sekolah belum dikonfigurasi di Profil Sekolah',
-            'phone' => $website?->phone ?: ($website?->whatsapp ?: '-'),
-            'email' => $website?->email ?: '-',
-            'principal_name' => $website?->principal_name ?: 'Kepala Sekolah',
-        ];
     }
 }

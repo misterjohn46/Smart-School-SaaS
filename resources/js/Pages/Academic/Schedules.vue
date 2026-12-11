@@ -25,7 +25,6 @@ const props = defineProps({
     selectedClassroom: Object,
     schedules: Object,
     academicYear: String,
-    isMockup: Boolean,
     subjects: {
         type: Array,
         default: () => [],
@@ -159,9 +158,6 @@ const printTimetable = () => {
                             </span>
                             <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-medium bg-slate-800 text-slate-300 border border-slate-700">
                                 TA {{ academicYear }}
-                            </span>
-                            <span v-if="isMockup" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                {{ canManage ? 'Mode Simulasi (Klik "+" untuk menginput data asli)' : 'Jadwal Aktif Semester Ganjil' }}
                             </span>
                         </div>
                         <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
@@ -382,7 +378,7 @@ const printTimetable = () => {
 
                                         <!-- Delete Action Button (Admin/TU only) -->
                                         <button
-                                            v-if="canManage && item.id && !isMockup"
+                                            v-if="canManage && item.id"
                                             @click="deleteSchedule(item.id, item.subject)"
                                             class="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-rose-100 text-rose-500 transition print:hidden"
                                             title="Hapus jadwal ini"
@@ -474,7 +470,7 @@ const printTimetable = () => {
                                     {{ item.subject_type }}
                                 </span>
                                 <button
-                                    v-if="canManage && item.id && !isMockup"
+                                    v-if="canManage && item.id"
                                     @click="deleteSchedule(item.id, item.subject)"
                                     class="text-rose-500 p-1"
                                 >

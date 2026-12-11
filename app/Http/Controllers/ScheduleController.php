@@ -103,7 +103,6 @@ class ScheduleController extends Controller
             'teachers' => $teachers,
             'schedules' => $groupedSchedules,
             'academicYear' => $activeYear?->name ?? 'Tahun Ajaran Aktif',
-            'isMockup' => false,
         ]);
     }
 

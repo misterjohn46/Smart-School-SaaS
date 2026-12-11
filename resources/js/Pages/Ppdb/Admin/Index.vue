@@ -914,7 +914,7 @@ const copyCredentials = (cred) => {
                     <div v-if="activeDetailReg.documents && Object.keys(activeDetailReg.documents).length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         <div v-for="(path, key) in activeDetailReg.documents" :key="key" class="p-2 border border-slate-200 rounded-xl bg-slate-50 text-center text-xs">
                             <span class="font-bold uppercase text-[10px] text-slate-500 block mb-1">{{ key }}</span>
-                            <a :href="`/storage/${path}`" target="_blank" class="text-indigo-600 hover:underline font-bold text-[11px] block truncate">
+                            <a :href="`/academic/ppdb/registrations/${activeDetailReg.id}/documents/${key}`" target="_blank" class="text-indigo-600 hover:underline font-bold text-[11px] block truncate">
                                 Buka Berkas ↗
                             </a>
                         </div>

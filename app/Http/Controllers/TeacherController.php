@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\TeacherProfile;
 use App\Models\User;
+use App\Rules\TenantUnique;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +68,7 @@ class TeacherController extends Controller
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'nip' => ['nullable', 'string', 'max:30', 'unique:teacher_profiles,nip'],
+            'nip' => ['nullable', 'string', 'max:30', TenantUnique::make('teacher_profiles', 'nip')],
             'nuptk' => ['nullable', 'string', 'max:30'],
             'gender' => ['required', 'in:L,P'],
             'phone_wa' => ['nullable', 'string', 'max:25'],
@@ -75,7 +76,7 @@ class TeacherController extends Controller
             'password' => ['nullable', 'string', 'min:6'],
         ]);
 
-        $rawPassword = $validated['password'] ?: 'guru123';
+        $rawPassword = ! empty($validated['password']) ? $validated['password'] : 'guru123';
 
         DB::transaction(function () use ($validated, $rawPassword) {
             // Akun diprovisikan petugas sekolah (bukan pendaftaran mandiri),
@@ -123,7 +124,7 @@ class TeacherController extends Controller
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'unique:users,email,'.$user->id],
-            'nip' => ['nullable', 'string', 'max:30', 'unique:teacher_profiles,nip,'.$profile->id],
+            'nip' => ['nullable', 'string', 'max:30', TenantUnique::make('teacher_profiles', 'nip', $profile->id)],
             'nuptk' => ['nullable', 'string', 'max:30'],
             'gender' => ['required', 'in:L,P'],
             'phone_wa' => ['nullable', 'string', 'max:25'],

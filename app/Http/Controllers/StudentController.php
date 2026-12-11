@@ -95,7 +95,7 @@ class StudentController extends Controller
             'password' => ['nullable', 'string', 'min:6'],
         ]);
 
-        $rawPassword = $validated['password'] ?: 'siswa123';
+        $rawPassword = ! empty($validated['password']) ? $validated['password'] : 'siswa123';
 
         DB::transaction(function () use ($validated, $rawPassword) {
             // Akun diprovisikan petugas sekolah (bukan pendaftaran mandiri),

@@ -34,7 +34,7 @@ class TenantDataIsolationTest extends TestCase
     {
         parent::setUp();
 
-        foreach (['admin', 'siswa', 'super_admin'] as $role) {
+        foreach (['admin', 'guru', 'siswa', 'super_admin'] as $role) {
             Role::findOrCreate($role);
         }
 
@@ -241,5 +241,36 @@ class TenantDataIsolationTest extends TestCase
             Classroom::withoutTenancy()->where('tenant_id', $this->schoolA->getTenantKey())->count()
         );
         $this->assertDatabaseMissing('student_profiles', ['nisn' => '7000000099']);
+    }
+
+    public function test_two_schools_may_reuse_the_same_teacher_nip_while_rejecting_duplicates_within_same_school(): void
+    {
+        $this->actingAs($this->adminOf($this->schoolA))
+            ->post('http://alpha.localhost/academic/teachers', [
+                'full_name' => 'Guru Alpha 1',
+                'email' => 'guru1@alpha.test',
+                'nip' => '198501012010011001',
+                'gender' => 'L',
+            ])
+            ->assertRedirect();
+
+        // Sekolah B boleh memakai NIP yang sama, sedangkan duplikat di sekolah A ditolak.
+        $this->actingAs($this->adminOf($this->schoolB))
+            ->post('http://beta.localhost/academic/teachers', [
+                'full_name' => 'Guru Beta 1',
+                'email' => 'guru1@beta.test',
+                'nip' => '198501012010011001',
+                'gender' => 'P',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($this->adminOf($this->schoolA))
+            ->post('http://alpha.localhost/academic/teachers', [
+                'full_name' => 'Guru Alpha Duplikat',
+                'email' => 'guru2@alpha.test',
+                'nip' => '198501012010011001',
+                'gender' => 'L',
+            ])
+            ->assertSessionHasErrors('nip');
     }
 }

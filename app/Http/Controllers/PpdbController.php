@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -160,7 +161,7 @@ class PpdbController extends Controller
         foreach ($uploadPaths as $inputKey => $docKey) {
             if ($request->hasFile($inputKey)) {
                 $file = $request->file($inputKey);
-                $path = $file->store('ppdb/documents/'.$registrationNumber, 'public');
+                $path = $file->store('ppdb/documents/'.$registrationNumber, 'local');
                 $documents[$docKey] = $path;
             }
         }
@@ -246,7 +247,7 @@ class PpdbController extends Controller
                 'parent_name' => $registration->parent_name ?: '-',
                 'parent_phone' => $registration->parent_phone ?: '-',
                 'status' => $registration->status,
-                'documents' => $registration->documents ?? [],
+                'documents' => array_fill_keys(array_keys($registration->documents ?? []), true),
                 'announcement_date' => $registration->batch?->announcement_date?->translatedFormat('d F Y') ?? 'Sesuai Jadwal',
             ],
         ]);
@@ -767,5 +768,33 @@ class PpdbController extends Controller
 
             fclose($output);
         }, 200, $headers);
+    }
+
+    /**
+     * Sajikan dokumen berkas pendaftar PPDB secara aman per tenant.
+     */
+    public function downloadDocument(string|int $id, string $key): StreamedResponse
+    {
+        if (! in_array($key, ['photo', 'kk', 'akta', 'ijazah'], true)) {
+            abort(404);
+        }
+
+        $registration = PpdbRegistration::findOrFail($id);
+        $documents = $registration->documents ?? [];
+        $path = $documents[$key] ?? '';
+
+        if ($path === '' || str_contains($path, '..')) {
+            abort(404);
+        }
+
+        $disk = Storage::disk('local')->exists($path)
+            ? Storage::disk('local')
+            : (Storage::disk('public')->exists($path) ? Storage::disk('public') : null);
+
+        if (! $disk) {
+            abort(404);
+        }
+
+        return $disk->response($path);
     }
 }

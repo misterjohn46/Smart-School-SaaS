@@ -165,6 +165,7 @@ class SchoolMeetingTest extends TestCase
 
     public function test_can_upload_meeting_documentation_photo(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $photo = UploadedFile::fake()->image('suasana_rapat.jpg', 800, 600);
@@ -178,10 +179,13 @@ class SchoolMeetingTest extends TestCase
 
         $this->assertNotEmpty($this->meeting->photos);
         $this->assertCount(1, $this->meeting->photos);
+        Storage::disk('local')->assertExists($this->meeting->photos[0]);
+        Storage::disk('public')->assertMissing($this->meeting->photos[0]);
     }
 
     public function test_can_upload_meeting_attachment_material(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $doc = UploadedFile::fake()->create('slide_rapat.pdf', 1024, 'application/pdf');
@@ -196,6 +200,8 @@ class SchoolMeetingTest extends TestCase
 
         $this->assertNotEmpty($this->meeting->attachments);
         $this->assertEquals('Materi Presentasi Pelaksanaan Ujian', $this->meeting->attachments[0]['title']);
+        Storage::disk('local')->assertExists($this->meeting->attachments[0]['path']);
+        Storage::disk('public')->assertMissing($this->meeting->attachments[0]['path']);
     }
 
     public function test_can_generate_official_bap_pdf(): void
@@ -294,7 +300,7 @@ class SchoolMeetingTest extends TestCase
 
     public function test_can_serve_meeting_media_securely(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $photo = UploadedFile::fake()->image('dokumentasi.jpg', 800, 600);
         $this->actingAs($this->admin)->post("/academic/meetings/{$this->meeting->id}/photos", [

@@ -97,7 +97,7 @@ class PpdbOnlineTest extends TestCase
 
     public function test_prospective_student_can_register_online_multi_step(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $photo = UploadedFile::fake()->image('pas_foto.jpg', 300, 400);
 
@@ -139,6 +139,7 @@ class PpdbOnlineTest extends TestCase
         $response->assertRedirect("/ppdb/bukti/{$registration->registration_number}");
         $this->assertNotEmpty($registration->access_token);
         $this->assertNotNull($registration->documents['photo']);
+        Storage::disk('local')->assertExists($registration->documents['photo']);
     }
 
     public function test_public_can_view_proof_card(): void
@@ -344,5 +345,44 @@ class PpdbOnlineTest extends TestCase
 
         $exportResponse->assertOk();
         $this->assertInstanceOf(StreamedResponse::class, $exportResponse->baseResponse);
+    }
+
+    public function test_ppdb_documents_are_stored_privately_and_only_accessible_by_authorized_staff(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $this->post('/ppdb/daftar', [
+            'ppdb_batch_id' => $this->batch->id,
+            'track' => 'reguler',
+            'full_name' => 'Calon Siswa Privat',
+            'gender' => 'L',
+            'nisn' => '0098887771',
+            'birth_place' => 'Solo',
+            'birth_date' => '2010-08-17',
+            'previous_school' => 'SMPN 4 Solo',
+            'phone_number' => '081234500001',
+            'address' => 'Jl. Slamet Riyadi No. 10',
+            'department_id' => $this->department->id,
+            'parent_name' => 'Budi Santoso',
+            'parent_phone' => '081234500002',
+            'doc_kk' => UploadedFile::fake()->create('kk.pdf', 256, 'application/pdf'),
+        ])->assertRedirect();
+
+        $registration = PpdbRegistration::where('nisn', '0098887771')->firstOrFail();
+        $kkPath = $registration->documents['kk'] ?? '';
+
+        $this->assertNotSame('', $kkPath);
+        Storage::disk('local')->assertExists($kkPath);
+        Storage::disk('public')->assertMissing($kkPath);
+
+        $url = "/academic/ppdb/registrations/{$registration->id}/documents/kk";
+
+        $this->get($url)->assertRedirect('/login');
+
+        $student = User::where('email', 'siswa@sekolah.id')->firstOrFail();
+        $this->actingAs($student)->get($url)->assertForbidden();
+
+        $this->actingAs($this->admin)->get($url)->assertOk();
     }
 }

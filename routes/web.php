@@ -309,6 +309,9 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::post('/academic/ppdb/registrations/{id}/selection', [PpdbController::class, 'decideSelection'])->name('academic.ppdb.registrations.selection');
     Route::post('/academic/ppdb/registrations/{id}/enroll', [PpdbController::class, 'enrollStudent'])->name('academic.ppdb.registrations.enroll');
     Route::post('/academic/ppdb/registrations/batch-enroll', [PpdbController::class, 'batchEnrollStudents'])->name('academic.ppdb.registrations.batch-enroll');
+    Route::get('/academic/ppdb/registrations/{id}/documents/{key}', [PpdbController::class, 'downloadDocument'])
+        ->whereIn('key', ['photo', 'kk', 'akta', 'ijazah'])
+        ->name('academic.ppdb.registrations.document');
     Route::get('/academic/ppdb/export', [PpdbController::class, 'exportRegistrations'])->name('academic.ppdb.export');
 
     // Manajemen Rapat, Notulen & BAP Digital

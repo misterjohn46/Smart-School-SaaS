@@ -401,7 +401,7 @@ class MeetingController extends Controller
         ]);
 
         $file = $request->file('photo');
-        $path = $file->store('meetings/photos/'.$meeting->id, 'public');
+        $path = $file->store('meetings/photos/'.$meeting->id, 'local');
 
         $photos = $meeting->photos ?? [];
         $photos[] = $path;
@@ -424,7 +424,7 @@ class MeetingController extends Controller
         ]);
 
         $file = $request->file('file');
-        $path = $file->store('meetings/attachments/'.$meeting->id, 'public');
+        $path = $file->store('meetings/attachments/'.$meeting->id, 'local');
 
         $attachments = $meeting->attachments ?? [];
         $attachments[] = [
@@ -515,11 +515,19 @@ class MeetingController extends Controller
             $path = $item['path'] ?? null;
         }
 
-        if (! $path || str_contains($path, '..') || ! Storage::disk('public')->exists($path)) {
+        if (! $path || str_contains($path, '..')) {
             abort(404);
         }
 
-        return Storage::disk('public')->response($path);
+        $disk = Storage::disk('local')->exists($path)
+            ? Storage::disk('local')
+            : (Storage::disk('public')->exists($path) ? Storage::disk('public') : null);
+
+        if (! $disk) {
+            abort(404);
+        }
+
+        return $disk->response($path);
     }
 
     /**
@@ -708,6 +716,22 @@ class MeetingController extends Controller
     {
         $meeting = $this->resolveMeeting($id);
         $title = $meeting->title;
+
+        foreach ($meeting->photos ?? [] as $photoPath) {
+            if ($photoPath !== '' && ! str_contains($photoPath, '..')) {
+                Storage::disk('local')->delete($photoPath);
+                Storage::disk('public')->delete($photoPath);
+            }
+        }
+
+        foreach ($meeting->attachments ?? [] as $attachment) {
+            $attachmentPath = $attachment['path'] ?? '';
+            if ($attachmentPath !== '' && ! str_contains($attachmentPath, '..')) {
+                Storage::disk('local')->delete($attachmentPath);
+                Storage::disk('public')->delete($attachmentPath);
+            }
+        }
+
         $meeting->delete();
 
         return redirect()->route('academic.meetings.index')
