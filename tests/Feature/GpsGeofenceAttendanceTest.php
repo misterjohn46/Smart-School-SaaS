@@ -46,7 +46,7 @@ class GpsGeofenceAttendanceTest extends TestCase
         $response = $this->actingAs($teacher)->post('/attendance/gps-face', [
             'latitude' => $geofence->latitude + 0.0001,
             'longitude' => $geofence->longitude + 0.0001,
-            'photo' => 'data:image/jpeg;base64,samplephoto123',
+            'photo' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         ]);
 
         $response->assertSessionHasNoErrors();

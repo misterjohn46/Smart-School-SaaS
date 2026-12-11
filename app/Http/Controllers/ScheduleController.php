@@ -11,10 +11,14 @@ use App\Models\LessonSchedule;
 use App\Models\Subject;
 use App\Models\User;
 use App\Rules\TenantExists;
+use App\Services\SpreadsheetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class ScheduleController extends Controller
 {
@@ -148,5 +152,132 @@ class ScheduleController extends Controller
         $schedule->delete();
 
         return redirect()->back()->with('success', 'Jadwal pelajaran berhasil dihapus!');
+    }
+
+    /**
+     * Unduh template CSV import jadwal pelajaran.
+     */
+    public function downloadTemplate(SpreadsheetService $spreadsheet): StreamedResponse
+    {
+        $firstClass = Classroom::orderBy('name')->value('name') ?? 'X - RPL 1';
+        $firstSubject = Subject::where('is_active', true)->orderBy('name')->value('code') ?? 'MTK-01';
+        $firstTeacher = User::role(RoleName::Teacher->value)->orderBy('name')->value('email') ?? 'guru@sekolah.id';
+
+        return $spreadsheet->streamCsv(
+            'template_import_jadwal.csv',
+            ['classroom_name', 'day_of_week', 'start_time', 'end_time', 'subject_code', 'teacher_email', 'room', 'order'],
+            [
+                [$firstClass, 'senin', '07:15', '08:45', $firstSubject, $firstTeacher, 'Ruang R.101', 1],
+            ]
+        );
+    }
+
+    /**
+     * Import massal jadwal pelajaran dari CSV atau Excel (.xlsx).
+     */
+    public function import(Request $request, SpreadsheetService $spreadsheet): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
+        ]);
+
+        try {
+            $rows = $spreadsheet->parseRows($request->file('file'));
+        } catch (Throwable $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        if ($rows === []) {
+            return back()->withErrors(['file' => 'Berkas tidak berisi baris jadwal pelajaran yang dapat diimpor.']);
+        }
+
+        $activeYear = AcademicYear::where('is_active', true)->first();
+        if (! $activeYear) {
+            return back()->withErrors(['file' => 'Tahun ajaran aktif belum diatur.']);
+        }
+
+        $classrooms = Classroom::all()->keyBy(fn (Classroom $c): string => strtolower(trim($c->name)));
+        $subjectsByCode = Subject::all()->keyBy(fn (Subject $s): string => strtolower(trim($s->code)));
+        $subjectsByName = Subject::all()->keyBy(fn (Subject $s): string => strtolower(trim($s->name)));
+        $teachers = User::role(RoleName::Teacher->value)->get();
+        $teachersByEmail = $teachers->keyBy(fn (User $u): string => strtolower(trim($u->email)));
+        $teachersByName = $teachers->keyBy(fn (User $u): string => strtolower(trim($u->name)));
+
+        $validDays = ['senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu'];
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+
+        DB::transaction(function () use (
+            $rows,
+            $activeYear,
+            $classrooms,
+            $subjectsByCode,
+            $subjectsByName,
+            $teachersByEmail,
+            $teachersByName,
+            $validDays,
+            &$imported,
+            &$skipped,
+            &$errors
+        ): void {
+            foreach ($rows as $index => $row) {
+                $lineNo = $index + 2;
+                $classKey = strtolower(trim((string) ($row['classroom_name'] ?? ($row['kelas'] ?? ''))));
+                $dayKey = strtolower(trim((string) ($row['day_of_week'] ?? ($row['hari'] ?? ''))));
+                $startTime = trim((string) ($row['start_time'] ?? ($row['jam_mulai'] ?? '')));
+                $endTime = trim((string) ($row['end_time'] ?? ($row['jam_selesai'] ?? '')));
+                $subjectKey = strtolower(trim((string) ($row['subject_code'] ?? ($row['kode_mapel'] ?? ($row['mapel'] ?? '')))));
+                $teacherKey = strtolower(trim((string) ($row['teacher_email'] ?? ($row['email_guru'] ?? ($row['guru'] ?? '')))));
+
+                if ($classKey === '' || $dayKey === '' || $startTime === '' || $endTime === '' || $subjectKey === '' || $teacherKey === '') {
+                    $skipped++;
+                    $errors[] = "Baris {$lineNo}: kelas, hari, jam mulai/selesai, kode mapel, dan email guru wajib diisi.";
+
+                    continue;
+                }
+
+                if (! in_array($dayKey, $validDays, true)) {
+                    $skipped++;
+                    $errors[] = "Baris {$lineNo}: hari '{$dayKey}' tidak valid (gunakan senin..sabtu).";
+
+                    continue;
+                }
+
+                $classroom = $classrooms->get($classKey);
+                $subject = $subjectsByCode->get($subjectKey) ?? $subjectsByName->get($subjectKey);
+                $teacher = $teachersByEmail->get($teacherKey) ?? $teachersByName->get($teacherKey);
+
+                if (! $classroom || ! $subject || ! $teacher) {
+                    $skipped++;
+                    $errors[] = "Baris {$lineNo}: kelas, mapel, atau guru tidak cocok dengan master data sekolah.";
+
+                    continue;
+                }
+
+                LessonSchedule::create([
+                    'academic_year_id' => $activeYear->id,
+                    'classroom_id' => $classroom->id,
+                    'subject_id' => $subject->id,
+                    'teacher_user_id' => $teacher->id,
+                    'day_of_week' => $dayKey,
+                    'start_time' => substr($startTime, 0, 5),
+                    'end_time' => substr($endTime, 0, 5),
+                    'room' => ($row['room'] ?? '') !== '' ? $row['room'] : null,
+                    'order' => max(1, (int) ($row['order'] ?? 1)),
+                    'is_active' => true,
+                ]);
+
+                $imported++;
+            }
+        });
+
+        return back()
+            ->with('success', "Import jadwal selesai: {$imported} jadwal ditambahkan, {$skipped} dilewati.")
+            ->with('import_summary', [
+                'imported' => $imported,
+                'skipped' => $skipped,
+                'errors' => array_slice($errors, 0, 15),
+            ]);
     }
 }

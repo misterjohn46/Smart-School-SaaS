@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ImportSpreadsheetModal from '@/Components/ImportSpreadsheetModal.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
@@ -22,6 +23,7 @@ const editingId = ref(null);
 const isCredentialModalOpen = ref(false);
 const activeCredential = ref(null);
 const copySuccess = ref(false);
+const isImportModalOpen = ref(false);
 
 const form = useForm({
     full_name: '',
@@ -182,6 +184,14 @@ const copyCredential = () => {
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 shrink-0">
+                        <button
+                            type="button"
+                            @click="isImportModalOpen = true"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 transition"
+                        >
+                            Import CSV/Excel
+                        </button>
+
                         <Link
                             :href="route('academic.schedules')"
                             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 transition"
@@ -615,5 +625,15 @@ const copyCredential = () => {
             </div>
 
         </div>
+
+        <ImportSpreadsheetModal
+            :show="isImportModalOpen"
+            title="Import Massal Data Guru & PTK"
+            description="Unggah daftar guru dari berkas Excel (.xlsx) atau CSV."
+            :template-url="route('academic.teachers.template')"
+            :import-url="route('academic.teachers.import')"
+            :sample-columns="['full_name', 'email', 'gender', 'nip', 'nuptk', 'phone_wa', 'address', 'password']"
+            @close="isImportModalOpen = false"
+        />
     </AuthenticatedLayout>
 </template>

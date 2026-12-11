@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\TeacherProfile;
 use App\Models\User;
 use App\Rules\TenantUnique;
+use App\Services\SpreadsheetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class TeacherController extends Controller
 {
@@ -192,6 +195,118 @@ class TeacherController extends Controller
                 'name' => $profile->full_name,
                 'email' => $profile->user->email,
                 'password' => $newPassword,
+            ]);
+    }
+
+    /**
+     * Unduh template CSV import data guru & PTK.
+     */
+    public function downloadTemplate(SpreadsheetService $spreadsheet): StreamedResponse
+    {
+        return $spreadsheet->streamCsv(
+            'template_import_guru.csv',
+            ['full_name', 'email', 'gender', 'nip', 'nuptk', 'phone_wa', 'address', 'password'],
+            [
+                ['Siti Rahmawati, S.Pd', 'siti.rahmawati@sekolah.id', 'P', '198805122015012001', '1234567890123456', '081298765432', 'Jl. Pendidikan No. 5', 'guru123'],
+            ]
+        );
+    }
+
+    /**
+     * Import massal guru & PTK dari CSV atau Excel (.xlsx).
+     */
+    public function import(Request $request, SpreadsheetService $spreadsheet): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
+        ]);
+
+        try {
+            $rows = $spreadsheet->parseRows($request->file('file'));
+        } catch (Throwable $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        if ($rows === []) {
+            return back()->withErrors(['file' => 'Berkas tidak berisi baris data guru yang dapat diimpor.']);
+        }
+
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($rows as $index => $row) {
+            $lineNo = $index + 2;
+            $fullName = trim((string) ($row['full_name'] ?? ($row['nama_lengkap'] ?? '')));
+            $email = strtolower(trim((string) ($row['email'] ?? '')));
+            $nip = trim((string) ($row['nip'] ?? ''));
+            $genderRaw = strtoupper(trim((string) ($row['gender'] ?? ($row['jk'] ?? 'L'))));
+            $gender = str_starts_with($genderRaw, 'P') ? 'P' : 'L';
+
+            if ($fullName === '' || $email === '') {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: full_name dan email wajib diisi.";
+
+                continue;
+            }
+
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: format email '{$email}' tidak valid.";
+
+                continue;
+            }
+
+            if (User::withoutTenancy()->where('email', $email)->exists()) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: email '{$email}' sudah terdaftar.";
+
+                continue;
+            }
+
+            if ($nip !== '' && TeacherProfile::where('nip', $nip)->exists()) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: NIP '{$nip}' sudah terdaftar di sekolah ini.";
+
+                continue;
+            }
+
+            $rawPassword = trim((string) ($row['password'] ?? ''));
+            if (strlen($rawPassword) < 6) {
+                $rawPassword = 'guru123';
+            }
+
+            DB::transaction(function () use ($row, $fullName, $email, $nip, $gender, $rawPassword): void {
+                $user = User::create([
+                    'name' => $fullName,
+                    'email' => $email,
+                    'phone_number' => ($row['phone_wa'] ?? '') !== '' ? $row['phone_wa'] : null,
+                    'password' => Hash::make($rawPassword),
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
+                $user->assignRole('guru');
+
+                TeacherProfile::create([
+                    'user_id' => $user->id,
+                    'nip' => $nip !== '' ? $nip : null,
+                    'nuptk' => ($row['nuptk'] ?? '') !== '' ? $row['nuptk'] : null,
+                    'full_name' => $fullName,
+                    'gender' => $gender,
+                    'phone_wa' => ($row['phone_wa'] ?? '') !== '' ? $row['phone_wa'] : null,
+                    'address' => ($row['address'] ?? '') !== '' ? $row['address'] : null,
+                ]);
+            });
+
+            $imported++;
+        }
+
+        return back()
+            ->with('status', "Import guru selesai: {$imported} berhasil diimpor, {$skipped} dilewati.")
+            ->with('import_summary', [
+                'imported' => $imported,
+                'skipped' => $skipped,
+                'errors' => array_slice($errors, 0, 15),
             ]);
     }
 }

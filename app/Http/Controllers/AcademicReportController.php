@@ -11,12 +11,16 @@ use App\Models\StudentProfile;
 use App\Models\StudentReportRemark;
 use App\Models\Subject;
 use App\Rules\TenantExists;
+use App\Services\SpreadsheetService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AcademicReportController extends Controller
 {
@@ -43,7 +47,89 @@ class AcademicReportController extends Controller
         // dalam kutip ganda diperlakukan sebagai literal string) tetapi gagal di MySQL.
         $subjects = Subject::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'kkm']);
 
-        // Data Siswa dalam Rombel
+        $computed = $this->buildLedgerData($selectedYearId, $selectedClassroom, $subjects);
+
+        return Inertia::render('Academic/Reports/Index', [
+            'academicYears' => $academicYears,
+            'selectedYearId' => $selectedYearId,
+            'classrooms' => $classrooms,
+            'selectedClassroomId' => $selectedClassroomId,
+            'selectedClassroom' => $selectedClassroom,
+            'subjects' => $subjects,
+            'ledgerRows' => $computed['ledgerRows'],
+            'students' => $computed['students'],
+            'stats' => $computed['stats'],
+        ]);
+    }
+
+    /**
+     * Ekspor Leger Nilai kelas ke berkas CSV / Excel.
+     */
+    public function export(Request $request, SpreadsheetService $spreadsheet): StreamedResponse
+    {
+        $validated = $request->validate([
+            'academic_year_id' => ['nullable', 'integer', TenantExists::make('academic_years')],
+            'classroom_id' => ['nullable', 'integer', TenantExists::make('classrooms')],
+        ]);
+
+        $year = isset($validated['academic_year_id'])
+            ? AcademicYear::findOrFail((int) $validated['academic_year_id'])
+            : (AcademicYear::where('is_active', true)->first() ?? AcademicYear::orderByDesc('name')->firstOrFail());
+
+        $classroom = isset($validated['classroom_id'])
+            ? Classroom::findOrFail((int) $validated['classroom_id'])
+            : Classroom::orderBy('name')->firstOrFail();
+
+        $subjects = Subject::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'kkm']);
+        $computed = $this->buildLedgerData($year->id, $classroom, $subjects);
+
+        $headers = ['Ranking', 'NISN', 'Nama Siswa', 'JK'];
+        foreach ($subjects as $sub) {
+            $headers[] = "{$sub->name} ({$sub->code})";
+        }
+        $headers[] = 'Total Nilai';
+        $headers[] = 'Rata-Rata';
+        $headers[] = 'Mapel Tuntas';
+        $headers[] = 'Status Kenaikan';
+        $headers[] = 'Catatan Wali Kelas';
+
+        $rows = [];
+        foreach ($computed['ledgerRows'] as $row) {
+            $csvRow = [
+                $row['rank'],
+                $row['nisn'],
+                $row['name'],
+                $row['gender'],
+            ];
+
+            foreach ($subjects as $sub) {
+                $score = $row['grades'][$sub->id]['overall_score'] ?? null;
+                $csvRow[] = $score !== null ? (string) $score : '-';
+            }
+
+            $remark = $row['remark'];
+            $csvRow[] = $row['total_score'];
+            $csvRow[] = $row['average_score'];
+            $csvRow[] = "{$row['passed_count']}/{$row['subject_count']}";
+            $csvRow[] = $remark?->promotion_status ?? 'dalam_proses';
+            $csvRow[] = $remark?->homeroom_notes ?? '';
+
+            $rows[] = $csvRow;
+        }
+
+        $fileName = 'Leger_Nilai_'.Str::slug($classroom->name).'_'.Str::slug($year->name).'.csv';
+
+        return $spreadsheet->streamCsv($fileName, $headers, $rows);
+    }
+
+    /**
+     * Hitung matriks leger nilai, ranking, dan statistik satu kelas.
+     *
+     * @param  Collection<int, Subject>  $subjects
+     * @return array{ledgerRows: list<array<string, mixed>>, students: Collection<int, StudentProfile>|array<empty, empty>, stats: array<string, int|float>}
+     */
+    private function buildLedgerData(int $selectedYearId, ?Classroom $selectedClassroom, Collection $subjects): array
+    {
         $students = [];
         $ledgerRows = [];
         $remarksMap = [];
@@ -57,23 +143,22 @@ class AcademicReportController extends Controller
 
         if ($selectedClassroom && $selectedYearId) {
             $studentProfiles = StudentProfile::with('user')
-                ->where('classroom_id', $selectedClassroomId)
+                ->where('classroom_id', $selectedClassroom->id)
                 ->orderBy('full_name')
                 ->get();
 
             $grades = StudentGrade::where('academic_year_id', $selectedYearId)
-                ->where('classroom_id', $selectedClassroomId)
+                ->where('classroom_id', $selectedClassroom->id)
                 ->get();
 
             $remarks = StudentReportRemark::where('academic_year_id', $selectedYearId)
-                ->where('classroom_id', $selectedClassroomId)
+                ->where('classroom_id', $selectedClassroom->id)
                 ->get();
 
             foreach ($remarks as $rem) {
                 $remarksMap[$rem->student_profile_id] = $rem;
             }
 
-            // Bangun Matriks Leger
             $tempRows = [];
             foreach ($studentProfiles as $student) {
                 $studentGrades = $grades->where('student_profile_id', $student->id);
@@ -109,7 +194,6 @@ class AcademicReportController extends Controller
 
                 $tempRows[] = [
                     'student_id' => $student->id,
-                    // Dipakai tautan unduh PDF rapor (route academic.reports.pdf).
                     'hash_id' => $student->hash_id,
                     'nisn' => $student->nisn,
                     'name' => $student->full_name ?? $student->user?->name ?? 'Siswa',
@@ -123,7 +207,6 @@ class AcademicReportController extends Controller
                 ];
             }
 
-            // Kalkulasi Ranking Paralel Kelas (Berdasarkan Nilai Rata-rata Tertinggi)
             usort($tempRows, fn ($a, $b) => $b['average_score'] <=> $a['average_score']);
 
             $rank = 1;
@@ -135,7 +218,6 @@ class AcademicReportController extends Controller
             $ledgerRows = $tempRows;
             $students = $studentProfiles;
 
-            // Statistik Kelas
             if (count($ledgerRows) > 0) {
                 $averages = array_column($ledgerRows, 'average_score');
                 $stats['total_students'] = count($ledgerRows);
@@ -148,17 +230,11 @@ class AcademicReportController extends Controller
             }
         }
 
-        return Inertia::render('Academic/Reports/Index', [
-            'academicYears' => $academicYears,
-            'selectedYearId' => $selectedYearId,
-            'classrooms' => $classrooms,
-            'selectedClassroomId' => $selectedClassroomId,
-            'selectedClassroom' => $selectedClassroom,
-            'subjects' => $subjects,
+        return [
             'ledgerRows' => $ledgerRows,
             'students' => $students,
             'stats' => $stats,
-        ]);
+        ];
     }
 
     /**

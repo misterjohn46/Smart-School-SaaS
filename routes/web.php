@@ -188,6 +188,9 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
     // Master Data Siswa & Rombel
     Route::get('/academic/students', [StudentController::class, 'index'])->name('academic.students.index');
+    Route::get('/academic/students/template', [StudentController::class, 'downloadTemplate'])->name('academic.students.template');
+    Route::post('/academic/students/import', [StudentController::class, 'import'])->name('academic.students.import');
+    Route::post('/academic/students/batch-promote', [StudentController::class, 'batchPromote'])->name('academic.students.batch-promote');
     Route::post('/academic/students', [StudentController::class, 'store'])->name('academic.students.store');
     Route::put('/academic/students/{id}', [StudentController::class, 'update'])->name('academic.students.update');
     Route::delete('/academic/students/{id}', [StudentController::class, 'destroy'])->name('academic.students.destroy');
@@ -209,6 +212,8 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
 
     // Master Data Guru & Tenaga Kependidikan (PTK)
     Route::get('/academic/teachers', [TeacherController::class, 'index'])->name('academic.teachers.index');
+    Route::get('/academic/teachers/template', [TeacherController::class, 'downloadTemplate'])->name('academic.teachers.template');
+    Route::post('/academic/teachers/import', [TeacherController::class, 'import'])->name('academic.teachers.import');
     Route::post('/academic/teachers', [TeacherController::class, 'store'])->name('academic.teachers.store');
     Route::put('/academic/teachers/{id}', [TeacherController::class, 'update'])->name('academic.teachers.update');
     Route::delete('/academic/teachers/{id}', [TeacherController::class, 'destroy'])->name('academic.teachers.destroy');
@@ -245,6 +250,8 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
         ->name('settings.integrations.test-starsender');
 
     // Modul Pengaturan Jadwal Pelajaran (Admin, Kepala Sekolah, Operator)
+    Route::get('/academic/schedules/template', [ScheduleController::class, 'downloadTemplate'])->name('academic.schedules.template');
+    Route::post('/academic/schedules/import', [ScheduleController::class, 'import'])->name('academic.schedules.import');
     Route::post('/academic/schedules', [ScheduleController::class, 'store'])->name('academic.schedules.store');
     Route::delete('/academic/schedules/{id}', [ScheduleController::class, 'destroy'])->name('academic.schedules.destroy');
 
@@ -286,11 +293,13 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
 
     // Leger Nilai & Buku Rapor Siswa
     Route::get('/academic/reports', [AcademicReportController::class, 'index'])->name('academic.reports.index');
+    Route::get('/academic/reports/export', [AcademicReportController::class, 'export'])->name('academic.reports.export');
     Route::post('/academic/reports/remarks', [AcademicReportController::class, 'storeRemark'])->name('academic.reports.remarks.store');
     Route::get('/academic/reports/{hashId}/pdf', [AcademicReportController::class, 'printReportCard'])->name('academic.reports.pdf');
 
     // Presensi Kelas & Absensi Siswa per Jam Pelajaran
     Route::get('/attendance/classroom', [ClassroomAttendanceController::class, 'index'])->name('attendance.classroom.index');
+    Route::get('/attendance/classroom/export', [ClassroomAttendanceController::class, 'export'])->name('attendance.classroom.export');
     Route::post('/attendance/classroom', [ClassroomAttendanceController::class, 'store'])->name('attendance.classroom.store');
 
     // CBT Ujian Online & Bank Soal

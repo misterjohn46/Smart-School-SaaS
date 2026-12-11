@@ -194,6 +194,15 @@ const printJournal = () => {
 
                     <!-- Header Quick Actions -->
                     <div class="flex flex-wrap items-center gap-3 shrink-0">
+                        <a
+                            v-if="selectedClass"
+                            :href="route('attendance.classroom.export', { classroom_id: selectedClass, month: (dateModel || '').slice(0, 7) })"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 transition"
+                            title="Unduh rekap presensi bulanan kelas format CSV / Excel"
+                        >
+                            Export Rekap CSV
+                        </a>
+
                         <button
                             @click="printJournal"
                             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 transition"

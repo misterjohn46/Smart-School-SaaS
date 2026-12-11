@@ -11,10 +11,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property string|null $tenant_id
+ * @property string $academic_status
+ * @property Carbon|null $graduated_at
  */
 class StudentProfile extends Model
 {
@@ -26,6 +29,7 @@ class StudentProfile extends Model
     protected $casts = [
         'birth_date' => 'date',
         'face_descriptor' => 'array',
+        'graduated_at' => 'datetime',
     ];
 
     /** @return BelongsTo<User, $this> */

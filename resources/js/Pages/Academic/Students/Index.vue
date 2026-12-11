@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ImportSpreadsheetModal from '@/Components/ImportSpreadsheetModal.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
@@ -16,6 +17,7 @@ const page = usePage();
 const search = ref(props.filters.search || '');
 const classroomId = ref(props.filters.classroom_id || '');
 const gender = ref(props.filters.gender || '');
+const academicStatus = ref(props.filters.academic_status || '');
 
 // Modal State
 const isModalOpen = ref(false);
@@ -24,6 +26,35 @@ const editingId = ref(null);
 const isCredentialModalOpen = ref(false);
 const activeCredential = ref(null);
 const copySuccess = ref(false);
+const isImportModalOpen = ref(false);
+const isPromoteModalOpen = ref(false);
+
+const promoteForm = useForm({
+    action: 'promote',
+    source_classroom_id: props.classrooms?.[0]?.id || '',
+    target_classroom_id: props.classrooms?.[1]?.id || props.classrooms?.[0]?.id || '',
+    clear_classroom_on_graduate: true,
+});
+
+const openPromoteModal = () => {
+    promoteForm.clearErrors();
+    if (!promoteForm.source_classroom_id && props.classrooms?.length) {
+        promoteForm.source_classroom_id = props.classrooms[0].id;
+    }
+    if (!promoteForm.target_classroom_id && props.classrooms?.length > 1) {
+        promoteForm.target_classroom_id = props.classrooms[1].id;
+    }
+    isPromoteModalOpen.value = true;
+};
+
+const submitPromote = () => {
+    promoteForm.post(route('academic.students.batch-promote'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            isPromoteModalOpen.value = false;
+        },
+    });
+};
 
 const form = useForm({
     full_name: '',
@@ -69,6 +100,7 @@ const applyFilter = () => {
             search: search.value || undefined,
             classroom_id: classroomId.value || undefined,
             gender: gender.value || undefined,
+            academic_status: academicStatus.value || undefined,
         },
         {
             preserveState: true,
@@ -196,6 +228,22 @@ const formatRupiah = (val) => {
 
                     <!-- Header Quick Actions -->
                     <div class="flex flex-wrap items-center gap-3 shrink-0">
+                        <button
+                            type="button"
+                            @click="isImportModalOpen = true"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 transition"
+                        >
+                            Import CSV/Excel
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="openPromoteModal"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs border border-emerald-500/40 transition"
+                        >
+                            Naik Kelas / Lulus
+                        </button>
+
                         <Link
                             :href="route('kts.batch')"
                             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 transition"
@@ -265,7 +313,7 @@ const formatRupiah = (val) => {
             <div class="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-gray-200/80 dark:border-slate-800 shadow-sm">
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
                     <!-- Search Input -->
-                    <div class="sm:col-span-6 relative">
+                    <div class="sm:col-span-4 relative">
                         <input
                             type="text"
                             v-model="search"
@@ -302,6 +350,19 @@ const formatRupiah = (val) => {
                             <option value="">Semua Gender</option>
                             <option value="L">Laki-laki (L)</option>
                             <option value="P">Perempuan (P)</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter Status Akademik -->
+                    <div class="sm:col-span-2">
+                        <select
+                            v-model="academicStatus"
+                            @change="applyFilter"
+                            class="w-full rounded-2xl border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white text-xs py-2.5 px-3 focus:ring-2 focus:ring-indigo-500"
+                        >
+                            <option value="">Semua Status</option>
+                            <option value="active">Aktif</option>
+                            <option value="graduated">Lulus / Alumni</option>
                         </select>
                     </div>
 
@@ -367,7 +428,13 @@ const formatRupiah = (val) => {
                                 </td>
 
                                 <td class="py-3.5 px-4">
-                                    <span class="inline-flex px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                                    <span
+                                        v-if="st.academic_status === 'graduated'"
+                                        class="inline-flex px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    >
+                                        Lulus / Alumni
+                                    </span>
+                                    <span v-else class="inline-flex px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                                         {{ st.classroom?.name || 'Belum Masuk Kelas' }}
                                     </span>
                                 </td>
@@ -696,6 +763,93 @@ const formatRupiah = (val) => {
                 </div>
             </div>
 
+        </div>
+
+        <ImportSpreadsheetModal
+            :show="isImportModalOpen"
+            title="Import Massal Data Siswa"
+            description="Unggah daftar siswa baru dari Excel (.xlsx) atau CSV. Akun login dan dompet siswa dibuat otomatis."
+            :template-url="route('academic.students.template')"
+            :import-url="route('academic.students.import')"
+            :sample-columns="['full_name', 'email', 'nisn', 'classroom_name', 'gender', 'nik', 'parent_name', 'parent_phone_wa', 'address', 'password']"
+            @close="isImportModalOpen = false"
+        />
+
+        <!-- Modal Kenaikan Kelas / Kelulusan Massal -->
+        <div
+            v-if="isPromoteModalOpen"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+            @click.self="isPromoteModalOpen = false"
+        >
+            <div class="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden text-slate-800">
+                <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Kenaikan Kelas &amp; Kelulusan Massal</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Pindahkan seluruh siswa satu rombel ke tingkat berikutnya atau tandai lulus.</p>
+                    </div>
+                    <button type="button" @click="isPromoteModalOpen = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+
+                <form @submit.prevent="submitPromote" class="p-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Jenis Aksi Massal</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button
+                                type="button"
+                                @click="promoteForm.action = 'promote'"
+                                class="py-2.5 px-3 rounded-xl border text-xs font-bold transition"
+                                :class="promoteForm.action === 'promote' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-300'"
+                            >
+                                Naik Kelas / Pindah Rombel
+                            </button>
+                            <button
+                                type="button"
+                                @click="promoteForm.action = 'graduate'"
+                                class="py-2.5 px-3 rounded-xl border text-xs font-bold transition"
+                                :class="promoteForm.action === 'graduate' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300'"
+                            >
+                                Luluskan Siswa (Alumni)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Rombel Kelas Asal</label>
+                        <select v-model="promoteForm.source_classroom_id" required class="w-full rounded-xl border-slate-300 text-xs">
+                            <option value="">-- Pilih Kelas Asal --</option>
+                            <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                        <p v-if="promoteForm.errors.source_classroom_id" class="text-xs text-rose-600 mt-1">{{ promoteForm.errors.source_classroom_id }}</p>
+                    </div>
+
+                    <div v-if="promoteForm.action === 'promote'">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Rombel Kelas Tujuan</label>
+                        <select v-model="promoteForm.target_classroom_id" required class="w-full rounded-xl border-slate-300 text-xs">
+                            <option value="">-- Pilih Kelas Tujuan --</option>
+                            <option v-for="c in classrooms" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        </select>
+                        <p v-if="promoteForm.errors.target_classroom_id" class="text-xs text-rose-600 mt-1">{{ promoteForm.errors.target_classroom_id }}</p>
+                    </div>
+
+                    <label v-else class="flex items-center gap-2 text-xs text-slate-700">
+                        <input v-model="promoteForm.clear_classroom_on_graduate" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+                        Keluarkan siswa lulus dari daftar rombel kelas aktif
+                    </label>
+
+                    <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                        <button type="button" @click="isPromoteModalOpen = false" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold">
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="promoteForm.processing"
+                            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold"
+                        >
+                            {{ promoteForm.processing ? 'Memproses...' : 'Jalankan Proses Massal' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </AuthenticatedLayout>
 </template>

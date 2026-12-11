@@ -10,12 +10,15 @@ use App\Models\LessonAttendance;
 use App\Models\LessonSchedule;
 use App\Models\StudentProfile;
 use App\Rules\TenantExists;
+use App\Services\SpreadsheetService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ClassroomAttendanceController extends Controller
 {
@@ -242,5 +245,77 @@ class ClassroomAttendanceController extends Controller
         });
 
         return back()->with('status', 'Presensi kelas tanggal '.Carbon::parse($date)->translatedFormat('d F Y').' berhasil disimpan!');
+    }
+
+    /**
+     * Ekspor rekap presensi bulanan kelas ke berkas CSV / Excel.
+     */
+    public function export(Request $request, SpreadsheetService $spreadsheet): StreamedResponse
+    {
+        $validated = $request->validate([
+            'classroom_id' => ['nullable', 'integer', TenantExists::make('classrooms')],
+            'month' => ['nullable', 'date_format:Y-m'],
+        ]);
+
+        $classroom = isset($validated['classroom_id'])
+            ? Classroom::findOrFail((int) $validated['classroom_id'])
+            : Classroom::orderBy('name')->firstOrFail();
+
+        $monthStr = $validated['month'] ?? Carbon::today()->format('Y-m');
+        $monthStart = Carbon::createFromFormat('!Y-m', $monthStr)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+
+        $students = StudentProfile::where('classroom_id', $classroom->id)
+            ->orderBy('full_name')
+            ->get();
+
+        $userIds = $students->pluck('user_id')->all();
+        $lessonRecords = LessonAttendance::where('classroom_id', $classroom->id)
+            ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->whereIn('student_user_id', $userIds)
+            ->get()
+            ->groupBy('student_user_id');
+
+        $dailyRecords = Attendance::whereIn('user_id', $userIds)
+            ->whereBetween('date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+            ->get()
+            ->groupBy('user_id');
+
+        $rows = [];
+        foreach ($students as $idx => $student) {
+            $records = $lessonRecords->get($student->user_id);
+            if (! $records || $records->isEmpty()) {
+                $records = $dailyRecords->get($student->user_id, collect());
+            }
+
+            $hadir = $records->where('status', 'hadir')->count();
+            $terlambat = $records->where('status', 'terlambat')->count();
+            $izin = $records->where('status', 'izin')->count();
+            $sakit = $records->where('status', 'sakit')->count();
+            $alpa = $records->where('status', 'alpa')->count();
+            $total = $hadir + $terlambat + $izin + $sakit + $alpa;
+            $pct = $total > 0 ? round((($hadir + $terlambat) / $total) * 100, 1) : 0.0;
+
+            $rows[] = [
+                $idx + 1,
+                $student->nisn,
+                $student->full_name,
+                $hadir,
+                $terlambat,
+                $izin,
+                $sakit,
+                $alpa,
+                $total,
+                $pct.'%',
+            ];
+        }
+
+        $safeClass = Str::slug($classroom->name);
+
+        return $spreadsheet->streamCsv(
+            "Rekap_Presensi_{$safeClass}_{$monthStr}.csv",
+            ['No', 'NISN', 'Nama Siswa', 'Hadir', 'Terlambat', 'Izin', 'Sakit', 'Alpa', 'Total Tercatat', 'Persentase Kehadiran'],
+            $rows
+        );
     }
 }

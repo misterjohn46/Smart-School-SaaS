@@ -143,6 +143,13 @@ const selectedYearName = computed(() => {
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <a
+                        v-if="currentClassroomId"
+                        :href="route('academic.reports.export', { academic_year_id: currentYearId, classroom_id: currentClassroomId })"
+                        class="px-3.5 py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 transition-colors shadow-xs flex items-center gap-1.5"
+                    >
+                        Export Leger CSV
+                    </a>
                     <button
                         @click="printDocument"
                         class="px-3.5 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 transition-colors shadow-xs flex items-center gap-1.5"

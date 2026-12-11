@@ -1,5 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ImportSpreadsheetModal from '@/Components/ImportSpreadsheetModal.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref, watch, computed } from 'vue';
 
@@ -56,6 +57,7 @@ const presetTimeSlots = [
 const currentViewMode = ref(props.viewMode || 'my_schedule');
 const selectedDayTab = ref('senin');
 const showModal = ref(false);
+const isImportModalOpen = ref(false);
 
 const switchViewMode = (mode) => {
     currentViewMode.value = mode;
@@ -172,6 +174,15 @@ const printTimetable = () => {
 
                     <!-- Action Buttons -->
                     <div class="flex flex-wrap items-center gap-3 shrink-0">
+                        <button
+                            v-if="canManage"
+                            type="button"
+                            @click="isImportModalOpen = true"
+                            class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-semibold text-xs border border-slate-700 transition"
+                        >
+                            Import CSV/Excel
+                        </button>
+
                         <button
                             v-if="canManage"
                             @click="openModalForDay(selectedDayTab)"
@@ -680,5 +691,15 @@ const printTimetable = () => {
             </div>
 
         </div>
+
+        <ImportSpreadsheetModal
+            :show="isImportModalOpen"
+            title="Import Massal Jadwal Pelajaran"
+            description="Unggah alokasi jadwal kelas, mapel, dan guru pengajar dari CSV atau Excel (.xlsx)."
+            :template-url="route('academic.schedules.template')"
+            :import-url="route('academic.schedules.import')"
+            :sample-columns="['classroom_name', 'day_of_week', 'start_time', 'end_time', 'subject_code', 'teacher_email', 'room', 'order']"
+            @close="isImportModalOpen = false"
+        />
     </AuthenticatedLayout>
 </template>

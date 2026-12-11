@@ -10,13 +10,17 @@ use App\Models\StudentWallet;
 use App\Models\User;
 use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
+use App\Services\SpreadsheetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class StudentController extends Controller
 {
@@ -28,6 +32,7 @@ class StudentController extends Controller
         $search = $request->input('search');
         $classroomId = $request->input('classroom_id');
         $gender = $request->input('gender');
+        $academicStatus = $request->input('academic_status');
 
         $query = StudentProfile::with(['user', 'classroom', 'wallet']);
 
@@ -50,6 +55,10 @@ class StudentController extends Controller
             $query->where('gender', $gender);
         }
 
+        if ($academicStatus && in_array($academicStatus, ['active', 'graduated'], true)) {
+            $query->where('academic_status', $academicStatus);
+        }
+
         $students = $query->orderBy('full_name')->paginate(15)->withQueryString();
 
         $classrooms = Classroom::with('department')->orderBy('name')->get()->map(fn ($c) => [
@@ -62,6 +71,7 @@ class StudentController extends Controller
             'total' => StudentProfile::count(),
             'male' => StudentProfile::where('gender', 'L')->count(),
             'female' => StudentProfile::where('gender', 'P')->count(),
+            'graduated' => StudentProfile::where('academic_status', 'graduated')->count(),
             'classrooms_count' => Classroom::count(),
         ];
 
@@ -72,6 +82,7 @@ class StudentController extends Controller
                 'search' => $search,
                 'classroom_id' => $classroomId ? (int) $classroomId : null,
                 'gender' => $gender,
+                'academic_status' => $academicStatus,
             ],
             'stats' => $stats,
         ]);
@@ -230,5 +241,215 @@ class StudentController extends Controller
                 'email' => $profile->user->email,
                 'password' => $newPassword,
             ]);
+    }
+
+    /**
+     * Unduh template CSV import data siswa.
+     */
+    public function downloadTemplate(SpreadsheetService $spreadsheet): StreamedResponse
+    {
+        $firstClassroom = Classroom::orderBy('name')->value('name') ?? 'X - RPL 1';
+
+        return $spreadsheet->streamCsv(
+            'template_import_siswa.csv',
+            ['full_name', 'email', 'nisn', 'classroom_name', 'gender', 'nik', 'parent_name', 'parent_phone_wa', 'address', 'password'],
+            [
+                ['Budi Santoso', 'budi.santoso@sekolah.id', '0091122334', $firstClassroom, 'L', '3201010101010001', 'Bapak Santoso', '081234567890', 'Jl. Merdeka No. 1', 'siswa123'],
+            ]
+        );
+    }
+
+    /**
+     * Import massal siswa dari file CSV atau Excel (.xlsx).
+     */
+    public function import(Request $request, SpreadsheetService $spreadsheet): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
+        ]);
+
+        try {
+            $rows = $spreadsheet->parseRows($request->file('file'));
+        } catch (Throwable $e) {
+            return back()->withErrors(['file' => $e->getMessage()]);
+        }
+
+        if ($rows === []) {
+            return back()->withErrors(['file' => 'Berkas tidak berisi baris data siswa yang dapat diimpor.']);
+        }
+
+        $classroomMap = Classroom::all()
+            ->keyBy(fn (Classroom $c): string => strtolower(trim($c->name)));
+
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($rows as $index => $row) {
+            $lineNo = $index + 2;
+            $fullName = trim((string) ($row['full_name'] ?? ($row['nama_lengkap'] ?? '')));
+            $email = strtolower(trim((string) ($row['email'] ?? '')));
+            $nisn = trim((string) ($row['nisn'] ?? ''));
+            $classroomName = strtolower(trim((string) ($row['classroom_name'] ?? ($row['kelas'] ?? ''))));
+            $genderRaw = strtoupper(trim((string) ($row['gender'] ?? ($row['jk'] ?? 'L'))));
+            $gender = str_starts_with($genderRaw, 'P') ? 'P' : 'L';
+
+            if ($fullName === '' || $email === '' || $nisn === '' || $classroomName === '') {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: full_name, email, nisn, dan classroom_name wajib diisi.";
+
+                continue;
+            }
+
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: format email '{$email}' tidak valid.";
+
+                continue;
+            }
+
+            $classroom = $classroomMap->get($classroomName);
+            if (! $classroom) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: kelas '{$classroomName}' tidak ditemukan.";
+
+                continue;
+            }
+
+            if (User::withoutTenancy()->where('email', $email)->exists()) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: email '{$email}' sudah terdaftar.";
+
+                continue;
+            }
+
+            if (StudentProfile::where('nisn', $nisn)->exists()) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: NISN '{$nisn}' sudah terdaftar di sekolah ini.";
+
+                continue;
+            }
+
+            $rawPassword = trim((string) ($row['password'] ?? ''));
+            if (strlen($rawPassword) < 6) {
+                $rawPassword = 'siswa123';
+            }
+
+            DB::transaction(function () use ($row, $fullName, $email, $nisn, $classroom, $gender, $rawPassword): void {
+                $user = User::create([
+                    'name' => $fullName,
+                    'email' => $email,
+                    'phone_number' => ($row['parent_phone_wa'] ?? '') !== '' ? $row['parent_phone_wa'] : null,
+                    'password' => Hash::make($rawPassword),
+                    'is_active' => true,
+                    'email_verified_at' => now(),
+                ]);
+                $user->assignRole('siswa');
+
+                $profile = StudentProfile::create([
+                    'user_id' => $user->id,
+                    'classroom_id' => $classroom->id,
+                    'nisn' => $nisn,
+                    'nik' => ($row['nik'] ?? '') !== '' ? $row['nik'] : null,
+                    'full_name' => $fullName,
+                    'gender' => $gender,
+                    'parent_name' => ($row['parent_name'] ?? '') !== '' ? $row['parent_name'] : null,
+                    'parent_phone_wa' => ($row['parent_phone_wa'] ?? '') !== '' ? $row['parent_phone_wa'] : null,
+                    'address' => ($row['address'] ?? '') !== '' ? $row['address'] : null,
+                    'academic_status' => 'active',
+                ]);
+
+                StudentWallet::create([
+                    'student_profile_id' => $profile->id,
+                    'account_number' => 'WAL-'.$nisn,
+                    'balance' => 0,
+                    'daily_limit' => 50000,
+                    'pin' => Hash::make('123456'),
+                    'is_active' => true,
+                ]);
+            });
+
+            $imported++;
+        }
+
+        return back()
+            ->with('status', "Import siswa selesai: {$imported} berhasil diimpor, {$skipped} dilewati.")
+            ->with('import_summary', [
+                'imported' => $imported,
+                'skipped' => $skipped,
+                'errors' => array_slice($errors, 0, 15),
+            ]);
+    }
+
+    /**
+     * Kenaikan kelas atau kelulusan massal siswa.
+     */
+    public function batchPromote(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', 'in:promote,graduate'],
+            'source_classroom_id' => ['nullable', 'integer', TenantExists::make('classrooms')],
+            'target_classroom_id' => ['required_if:action,promote', 'nullable', 'integer', TenantExists::make('classrooms')],
+            'student_ids' => ['nullable', 'array'],
+            'student_ids.*' => ['integer', TenantExists::make('student_profiles')],
+            'clear_classroom_on_graduate' => ['nullable', 'boolean'],
+        ]);
+
+        $studentIds = array_values(array_filter(array_map('intval', $validated['student_ids'] ?? [])));
+        $sourceClassroomId = isset($validated['source_classroom_id']) ? (int) $validated['source_classroom_id'] : null;
+
+        if ($studentIds === [] && $sourceClassroomId === null) {
+            throw ValidationException::withMessages([
+                'source_classroom_id' => 'Pilih rombel asal atau centang minimal satu siswa terlebih dahulu.',
+            ]);
+        }
+
+        $action = $validated['action'];
+        $targetClassroomId = isset($validated['target_classroom_id']) ? (int) $validated['target_classroom_id'] : null;
+
+        if ($action === 'promote' && $sourceClassroomId !== null && $targetClassroomId === $sourceClassroomId) {
+            throw ValidationException::withMessages([
+                'target_classroom_id' => 'Rombel tujuan kenaikan kelas harus berbeda dengan rombel asal.',
+            ]);
+        }
+
+        $query = StudentProfile::query();
+        if ($studentIds !== []) {
+            $query->whereIn('id', $studentIds);
+        } elseif ($sourceClassroomId !== null) {
+            $query->where('classroom_id', $sourceClassroomId);
+        }
+
+        $students = $query->get();
+        if ($students->isEmpty()) {
+            return back()->withErrors(['source_classroom_id' => 'Tidak ada siswa yang memenuhi kriteria untuk diproses.']);
+        }
+
+        $clearClassroom = $request->boolean('clear_classroom_on_graduate', true);
+
+        DB::transaction(function () use ($students, $action, $targetClassroomId, $clearClassroom): void {
+            foreach ($students as $student) {
+                if ($action === 'promote') {
+                    $student->update([
+                        'classroom_id' => $targetClassroomId,
+                        'academic_status' => 'active',
+                        'graduated_at' => null,
+                    ]);
+                } else {
+                    $student->update([
+                        'academic_status' => 'graduated',
+                        'graduated_at' => now(),
+                        'classroom_id' => $clearClassroom ? null : $student->classroom_id,
+                    ]);
+                }
+            }
+        });
+
+        $count = $students->count();
+        $message = $action === 'promote'
+            ? "{$count} siswa berhasil dinaikkan / dipindahkan ke rombel baru."
+            : "{$count} siswa berhasil ditandai LULUS / Alumni.";
+
+        return back()->with('status', $message);
     }
 }

@@ -53,6 +53,14 @@ class HandleInertiaRequests extends Middleware
                     'isStudent' => $user->hasRole(RoleName::Student->value),
                 ]) : null,
             ],
+            'flash' => [
+                'status' => fn () => $request->session()->get('status'),
+                'success' => fn () => $request->session()->get('success'),
+                'warning' => fn () => $request->session()->get('warning'),
+                'import_summary' => fn () => $request->session()->get('import_summary'),
+                'created_credential' => fn () => $request->session()->get('created_credential'),
+                'reset_credential' => fn () => $request->session()->get('reset_credential'),
+            ],
             'ziggy' => fn () => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),
