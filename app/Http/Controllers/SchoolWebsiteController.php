@@ -156,9 +156,13 @@ class SchoolWebsiteController extends Controller
     /**
      * Sajikan Berkas Media Publik Website Sekolah secara Aman Lintas Tenant.
      */
-    public function media(string $path): StreamedResponse
+    public function media(Request $request, string $path): StreamedResponse
     {
-        if (str_contains($path, '..') || ! str_starts_with($path, 'website/')) {
+        if ($path === 'image') {
+            $path = $request->query('file');
+        }
+
+        if (! is_string($path) || str_contains($path, '..') || ! preg_match('~^website/[a-zA-Z0-9/_.-]+$~D', $path)) {
             abort(404);
         }
 
@@ -481,6 +485,7 @@ class SchoolWebsiteController extends Controller
             return null;
         }
 
-        return route('school.media', ['path' => $path], false);
+        // Keep the extension out of the URI path so Nginx sends it to Laravel.
+        return route('school.media', ['path' => 'image', 'file' => $path], false);
     }
 }

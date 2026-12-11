@@ -6,9 +6,11 @@ namespace Tests\Feature;
 
 use App\Models\Department;
 use App\Models\SchoolAnnouncement;
+use App\Models\SchoolWebsite;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -74,6 +76,32 @@ class SchoolWebsiteAndNewsTest extends TestCase
         $this->get("http://{$centralHost}/")
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('LandingPage'));
+    }
+
+    public function test_school_landing_serves_images_through_an_extensionless_url(): void
+    {
+        tenancy()->initialize($this->schoolA);
+        Storage::fake('public');
+        $logo = 'website/logos/school.png';
+        $banner = 'website/heroes/banner.png';
+        Storage::disk('public')->put($logo, 'school logo');
+        Storage::disk('public')->put($banner, 'school banner');
+
+        SchoolWebsite::query()->updateOrCreate([], [
+            'school_name' => $this->schoolA->school_name,
+            'logo_path' => $logo,
+            'hero_image_path' => $banner,
+        ]);
+
+        $base = 'http://alpha.sch.id';
+        $logoUrl = '/school-media/image?file='.rawurlencode($logo);
+        $bannerUrl = '/school-media/image?file='.rawurlencode($banner);
+
+        $this->get($base.'/')->assertInertia(fn (Assert $page) => $page
+            ->where('website.logo_url', $logoUrl)
+            ->where('website.hero_image_url', $bannerUrl));
+        $this->get($base.$logoUrl)->assertOk()->assertStreamedContent('school logo');
+        $this->get($base.$bannerUrl)->assertOk()->assertStreamedContent('school banner');
     }
 
     public function test_custom_domain_serves_isolated_school_landing_page_with_public_news(): void
