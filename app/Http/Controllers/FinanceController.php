@@ -15,6 +15,7 @@ use App\Models\StudentProfile;
 use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
 use App\Services\FinanceService;
+use App\Services\MidtransService;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinanceController extends Controller
@@ -275,6 +277,73 @@ class FinanceController extends Controller
         $message = 'Bukti transfer berhasil diunggah dan sedang menunggu verifikasi kasir.';
 
         return back()->with('status', $message)->with('success', $message);
+    }
+
+    /**
+     * Buat sesi pembayaran online Midtrans Snap untuk tagihan SPP siswa/orang tua.
+     */
+    public function midtransCheckout(Request $request, MidtransService $midtrans): JsonResponse
+    {
+        $validated = $request->validate([
+            'student_profile_id' => ['required', 'integer', TenantExists::make('student_profiles')],
+            'bill_id' => ['required', 'integer', TenantExists::make('student_bills')],
+            'amount' => ['nullable', 'numeric', 'min:1000'],
+        ]);
+
+        $studentProfile = StudentProfile::with('user')->findOrFail((int) $validated['student_profile_id']);
+
+        if (! $this->isFinanceStaff($request) && ! $this->ownsStudentProfile($request, $studentProfile)) {
+            abort(403, 'Anda tidak berhak membuat transaksi pembayaran untuk tagihan ini.');
+        }
+
+        $bill = StudentBill::where('id', (int) $validated['bill_id'])
+            ->where('student_profile_id', $studentProfile->id)
+            ->first();
+
+        if (! $bill) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tagihan tidak ditemukan untuk profil siswa ini.',
+            ], 404);
+        }
+
+        if ($bill->status === 'paid' || (float) $bill->remaining_amount <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tagihan ini sudah lunas.',
+            ], 422);
+        }
+
+        $amount = isset($validated['amount'])
+            ? (float) $validated['amount']
+            : (float) $bill->remaining_amount;
+
+        $finishUrl = $request->user()->hasRole('orang_tua')
+            ? route('portal.parent')
+            : route('portal.student');
+
+        try {
+            $session = $midtrans->createSnapTransaction(
+                $studentProfile,
+                $bill,
+                (int) $request->user()->id,
+                $amount,
+                $finishUrl
+            );
+
+            return response()->json([
+                'success' => true,
+                'snap_token' => $session['snap_token'],
+                'order_id' => $session['order_id'],
+                'client_key' => $session['client_key'],
+                'snap_js_url' => $session['snap_js_url'],
+            ]);
+        } catch (RuntimeException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**

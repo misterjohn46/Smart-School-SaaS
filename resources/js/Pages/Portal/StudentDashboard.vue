@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import TransferProofModal from '@/Components/TransferProofModal.vue';
+import { useMidtransSnap } from '@/Composables/useMidtransSnap';
 
 const props = defineProps({
     student: Object,
@@ -32,6 +33,10 @@ const props = defineProps({
         type: Object,
         default: () => ({ unpaid_count: 0, total_arrears: 0, bills: [], recent_proofs: [] }),
     },
+    midtrans: {
+        type: Object,
+        default: () => ({ enabled: false, client_key: '', snap_js_url: '' }),
+    },
     flashStatus: {
         type: String,
         default: '',
@@ -43,10 +48,29 @@ const selectedDay = ref(props.todayKey || 'senin');
 const showBillDetails = ref(false);
 const showProofModal = ref(false);
 const selectedBillId = ref(null);
+const { isPayingOnline, paymentFeedback, payBillOnline } = useMidtransSnap();
 
 const openProofModal = (billId = null) => {
     selectedBillId.value = billId;
     showProofModal.value = true;
+};
+
+const firstUnpaidBill = computed(() =>
+    (props.finances?.bills || []).find((bill) => bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0) || null,
+);
+
+const payFirstOrSelectedOnline = (bill = null) => {
+    const target = bill || firstUnpaidBill.value;
+    if (!target || !props.student?.id) {
+        return;
+    }
+
+    payBillOnline({
+        studentProfileId: props.student.id,
+        billId: target.id,
+        amount: Number(target.remaining ?? target.amount ?? 0),
+        midtransConfig: props.midtrans,
+    });
 };
 
 const hasUnpaidBills = computed(() =>
@@ -337,6 +361,15 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
                     </div>
                     <div class="flex flex-wrap items-center justify-end gap-1.5">
                         <button
+                            v-if="student?.id && hasUnpaidBills && midtrans?.enabled"
+                            type="button"
+                            :disabled="isPayingOnline"
+                            @click="payFirstOrSelectedOnline()"
+                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition"
+                        >
+                            {{ isPayingOnline ? 'Memproses...' : 'Bayar Online' }}
+                        </button>
+                        <button
                             v-if="student?.id && hasUnpaidBills"
                             type="button"
                             @click="openProofModal()"
@@ -362,6 +395,18 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
                     </div>
                 </div>
 
+                <div
+                    v-if="paymentFeedback.text"
+                    class="mt-2.5 p-2.5 rounded-xl border text-xs font-medium"
+                    :class="{
+                        'bg-emerald-500/15 border-emerald-500/40 text-emerald-200': paymentFeedback.type === 'success',
+                        'bg-rose-500/15 border-rose-500/40 text-rose-200': paymentFeedback.type === 'error',
+                        'bg-sky-500/15 border-sky-500/40 text-sky-200': paymentFeedback.type === 'info',
+                    }"
+                >
+                    {{ paymentFeedback.text }}
+                </div>
+
                 <div v-if="showBillDetails && finances.bills?.length" class="mt-2.5 space-y-2">
                     <div
                         v-for="bill in finances.bills"
@@ -384,12 +429,21 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
                                     {{ bill.status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
                                 </span>
                                 <button
+                                    v-if="student?.id && bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0 && midtrans?.enabled"
+                                    type="button"
+                                    :disabled="isPayingOnline"
+                                    @click="payFirstOrSelectedOnline(bill)"
+                                    class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-[10px] font-semibold text-white"
+                                >
+                                    Online
+                                </button>
+                                <button
                                     v-if="student?.id && bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0"
                                     type="button"
                                     @click="openProofModal(bill.id)"
                                     class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-[10px] font-semibold text-white"
                                 >
-                                    Bayar
+                                    {{ midtrans?.enabled ? 'Bukti' : 'Bayar' }}
                                 </button>
                             </div>
                         </div>

@@ -69,6 +69,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (MethodNotAllowedHttpException $exception, Request $request) => $request->is('api/*') ? $apiError('Method not allowed', 405) : null);
 
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
+            fn (Request $request) => $request->is('api/*') || ($request->expectsJson() && ! $request->hasHeader('X-Inertia')),
         );
     })->create();

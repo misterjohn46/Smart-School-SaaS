@@ -23,6 +23,10 @@ class AttendanceService
      */
     public const RFID_TAP_COOLDOWN_SECONDS = 180;
 
+    public function __construct(
+        protected ?StarsenderService $starsenderService = null
+    ) {}
+
     /**
      * Sisa waktu cooldown (detik) sejak tap terakhir pada rekaman presensi.
      */
@@ -275,27 +279,37 @@ class AttendanceService
     }
 
     /**
-     * Simulasi Webhook / Pengiriman Notifikasi WhatsApp ke Orang Tua
+     * Kirim notifikasi WhatsApp presensi ke orang tua via Starsender (bila aktif).
      */
     protected function sendWhatsAppAttendanceAlert(StudentProfile $student, string $type, string $time, string $status): void
     {
-        $phone = $student->parent_phone_wa;
+        $phone = (string) $student->parent_phone_wa;
         $studentName = $student->full_name;
         $className = $student->classroom?->name ?? '-';
+        $tenantId = $student->tenant_id ? (string) $student->tenant_id : null;
 
         $message = match ($type) {
-            'masuk' => "🔔 *NOTIFIKASI PRESENSI SEKOLAH*\n\nPutra/Putri Anda: *{$studentName}* ({$className})\nTelah hadir dan tap kartu RFID di gerbang sekolah pada pukul *{$time} WIB* (Status: *{$status}*).\n\n_SIAKAD & Smart Attendance Sekolah Terpadu_",
-            'pulang' => "🔔 *NOTIFIKASI KEPULANGAN SISWA*\n\nPutra/Putri Anda: *{$studentName}* ({$className})\nTelah menyelesaikan kegiatan belajar dan tap kartu pulang pada pukul *{$time} WIB*.\n\n_SIAKAD & Smart Attendance Sekolah Terpadu_",
+            'masuk' => "*NOTIFIKASI PRESENSI SEKOLAH*\n\nPutra/Putri Anda: *{$studentName}* ({$className})\nTelah hadir dan tap kartu RFID di gerbang sekolah pada pukul *{$time} WIB* (Status: *{$status}*).\n\n_SIAKAD & Smart Attendance Sekolah Terpadu_",
+            'pulang' => "*NOTIFIKASI KEPULANGAN SISWA*\n\nPutra/Putri Anda: *{$studentName}* ({$className})\nTelah menyelesaikan kegiatan belajar dan tap kartu pulang pada pukul *{$time} WIB*.\n\n_SIAKAD & Smart Attendance Sekolah Terpadu_",
             default => "Pemberitahuan presensi untuk {$studentName}.",
         };
 
-        // Catat log pengiriman WhatsApp tanpa membocorkan PII ke berkas log:
-        // nomor orang tua dimasker dan isi pesan (berisi nama + kelas siswa) tidak dicatat.
-        Log::info('Notifikasi WhatsApp presensi dikirim', [
+        $configService = app(IntegrationConfigService::class);
+        $waCfg = $configService->starsender($tenantId);
+
+        if ($waCfg['enabled'] && $waCfg['send_attendance_alert'] && $phone !== '') {
+            $starsender = $this->starsenderService ?? app(StarsenderService::class);
+            $starsender->sendText($phone, $message, $tenantId);
+
+            return;
+        }
+
+        // Fallback audit log ketika Starsender belum diaktifkan sekolah (tetap masker PII).
+        Log::info('Notifikasi WhatsApp presensi (Starsender tidak aktif)', [
             'student_profile_id' => $student->id,
             'type' => $type,
             'status' => $status,
-            'phone_masked' => $this->maskPhoneNumber((string) $phone),
+            'phone_masked' => $this->maskPhoneNumber($phone),
             'message_length' => mb_strlen($message),
         ]);
     }

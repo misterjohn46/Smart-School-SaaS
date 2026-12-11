@@ -23,6 +23,7 @@ use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PpdbController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ScheduleController;
+use App\Http\Controllers\SchoolIntegrationController;
 use App\Http\Controllers\SchoolWebsiteController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentViolationController;
@@ -170,6 +171,11 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('throttle:12,1')
         ->name('finance.upload-proof');
 
+    // Pembayaran online otomatis Midtrans Snap dari portal siswa/orang tua
+    Route::post('/finance/midtrans/checkout', [FinanceController::class, 'midtransCheckout'])
+        ->middleware('throttle:12,1')
+        ->name('finance.midtrans.checkout');
+
     // Berkas bukti transfer disimpan di disk privat dan hanya disajikan lewat
     // rute ini setelah pemeriksaan peran / kepemilikan.
     Route::get('/finance/proof/{hashId}', [FinanceController::class, 'proofDocument'])
@@ -230,6 +236,13 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
     Route::post('/academic/website/posts', [SchoolWebsiteController::class, 'storePost'])->name('academic.website.posts.store');
     Route::post('/academic/website/posts/{id}', [SchoolWebsiteController::class, 'updatePost'])->name('academic.website.posts.update');
     Route::delete('/academic/website/posts/{id}', [SchoolWebsiteController::class, 'destroyPost'])->name('academic.website.posts.destroy');
+
+    // Pengaturan Integrasi WhatsApp (Starsender) & Payment Gateway (Midtrans)
+    Route::get('/settings/integrations', [SchoolIntegrationController::class, 'index'])->name('settings.integrations.index');
+    Route::put('/settings/integrations', [SchoolIntegrationController::class, 'update'])->name('settings.integrations.update');
+    Route::post('/settings/integrations/test-starsender', [SchoolIntegrationController::class, 'testStarsender'])
+        ->middleware('throttle:10,1')
+        ->name('settings.integrations.test-starsender');
 
     // Modul Pengaturan Jadwal Pelajaran (Admin, Kepala Sekolah, Operator)
     Route::post('/academic/schedules', [ScheduleController::class, 'store'])->name('academic.schedules.store');

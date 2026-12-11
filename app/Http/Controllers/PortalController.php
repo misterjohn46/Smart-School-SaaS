@@ -15,6 +15,7 @@ use App\Models\StudentBill;
 use App\Models\StudentProfile;
 use App\Models\StudentViolation;
 use App\Models\StudentWallet;
+use App\Services\IntegrationConfigService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -151,6 +152,7 @@ class PortalController extends Controller
 
         $activeYear = AcademicYear::where('is_active', true)->first();
         $bkNotes = $this->resolveStudentBkNotes($profile, $activeYear);
+        $midtransProp = $this->resolveMidtransPortalProp();
 
         return Inertia::render('Portal/StudentDashboard', [
             'student' => [
@@ -171,6 +173,7 @@ class PortalController extends Controller
             'wallet' => $wallet,
             'cbtExam' => $cbtExam,
             'bkNotes' => $bkNotes,
+            'midtrans' => $midtransProp,
             'flashStatus' => $request->session()->get('status') ?? $request->session()->get('success'),
             'finances' => [
                 'unpaid_count' => $unpaidBillsCount,
@@ -282,6 +285,7 @@ class PortalController extends Controller
             'children' => $children,
             'academicYear' => $activeYear?->name ?? 'Tahun Ajaran Aktif',
             'meetingInvitations' => $meetingInvitations,
+            'midtrans' => $this->resolveMidtransPortalProp(),
             'flashStatus' => $request->session()->get('status') ?? $request->session()->get('success'),
         ]);
     }
@@ -335,7 +339,10 @@ class PortalController extends Controller
         }
 
         return Payment::where('student_profile_id', $studentProfileId)
-            ->where('payment_method', 'bank_transfer')
+            ->where(function ($q): void {
+                $q->where('payment_method', 'bank_transfer')
+                    ->orWhere('gateway_provider', 'midtrans');
+            })
             ->latest('id')
             ->limit(5)
             ->get()
@@ -345,6 +352,7 @@ class PortalController extends Controller
                     'payment_number' => $p->payment_number,
                     'amount' => (float) $p->amount,
                     'reference_number' => $p->reference_number,
+                    'gateway_provider' => $p->gateway_provider,
                     'status' => $p->status,
                     'date' => $p->payment_date->format('d M Y H:i'),
                     'proof_url' => $p->proof_document ? route('finance.proof', $p->hash_id) : null,
@@ -352,5 +360,19 @@ class PortalController extends Controller
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * @return array{enabled: bool, client_key: string, snap_js_url: string}
+     */
+    private function resolveMidtransPortalProp(): array
+    {
+        $cfg = app(IntegrationConfigService::class)->midtrans();
+
+        return [
+            'enabled' => $cfg['enabled'],
+            'client_key' => $cfg['enabled'] ? $cfg['client_key'] : '',
+            'snap_js_url' => $cfg['snap_js_url'],
+        ];
     }
 }

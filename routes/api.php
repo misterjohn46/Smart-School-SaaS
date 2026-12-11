@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\IotAttendanceController;
+use App\Http\Controllers\Api\V1\MidtransWebhookController;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/attendance/tap-rfid', [IotAttendanceController::class, 'tapRfid']);
         Route::get('/attendance/ping', [IotAttendanceController::class, 'ping']);
     });
+
+    // Webhook notifikasi pembayaran Midtrans (verifikasi signature SHA-512 per tenant)
+    Route::post('/webhooks/midtrans', MidtransWebhookController::class)
+        ->middleware('throttle:midtrans-webhook')
+        ->name('api.webhooks.midtrans');
 
     // Protected routes (perlu login + email terverifikasi).
     // Tautan verifikasi dikirim lewat email saat registrasi dan dibuka di browser;

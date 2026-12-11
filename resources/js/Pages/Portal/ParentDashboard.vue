@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import TransferProofModal from '@/Components/TransferProofModal.vue';
+import { useMidtransSnap } from '@/Composables/useMidtransSnap';
 
 const props = defineProps({
     parent: Object,
@@ -17,16 +18,39 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    midtrans: {
+        type: Object,
+        default: () => ({ enabled: false, client_key: '', snap_js_url: '' }),
+    },
     flashStatus: String,
 });
 
 const showBillDetails = ref(false);
 const showProofModal = ref(false);
 const selectedBillId = ref(null);
+const { isPayingOnline, paymentFeedback, payBillOnline } = useMidtransSnap();
 
 const openProofModal = (billId = null) => {
     selectedBillId.value = billId;
     showProofModal.value = true;
+};
+
+const firstUnpaidBill = computed(() =>
+    (activeChild.value?.bill_items || []).find((bill) => bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0) || null,
+);
+
+const payChildBillOnline = (bill = null) => {
+    const target = bill || firstUnpaidBill.value;
+    if (!target || !activeChild.value?.id) {
+        return;
+    }
+
+    payBillOnline({
+        studentProfileId: activeChild.value.id,
+        billId: target.id,
+        amount: Number(target.remaining ?? target.amount ?? 0),
+        midtransConfig: props.midtrans,
+    });
 };
 
 const hasUnpaidBills = computed(() =>
@@ -196,6 +220,15 @@ const activeChild = computed(() => {
 
                     <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
                         <button
+                            v-if="hasUnpaidBills && midtrans?.enabled"
+                            type="button"
+                            :disabled="isPayingOnline"
+                            @click="payChildBillOnline()"
+                            class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold transition shadow-md"
+                        >
+                            {{ isPayingOnline ? 'Memproses...' : 'Bayar Online (VA / QRIS)' }}
+                        </button>
+                        <button
                             v-if="hasUnpaidBills"
                             type="button"
                             @click="openProofModal()"
@@ -210,6 +243,18 @@ const activeChild = computed(() => {
                         >
                             {{ showBillDetails ? 'Tutup Rincian Tagihan' : 'Rincian Pembayaran & Invoice' }}
                         </button>
+                    </div>
+
+                    <div
+                        v-if="paymentFeedback.text"
+                        class="mt-3 p-3 rounded-xl border text-xs font-medium"
+                        :class="{
+                            'bg-emerald-500/15 border-emerald-500/40 text-emerald-200': paymentFeedback.type === 'success',
+                            'bg-rose-500/15 border-rose-500/40 text-rose-200': paymentFeedback.type === 'error',
+                            'bg-sky-500/15 border-sky-500/40 text-sky-200': paymentFeedback.type === 'info',
+                        }"
+                    >
+                        {{ paymentFeedback.text }}
                     </div>
 
                     <div v-if="showBillDetails" class="mt-3 pt-3 border-t border-slate-800 space-y-2">
@@ -235,12 +280,21 @@ const activeChild = computed(() => {
                                             {{ bill.status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
                                         </span>
                                         <button
+                                            v-if="bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0 && midtrans?.enabled"
+                                            type="button"
+                                            :disabled="isPayingOnline"
+                                            @click="payChildBillOnline(bill)"
+                                            class="px-2 py-0.5 rounded bg-sky-600/90 hover:bg-sky-500 disabled:opacity-50 text-[10px] font-semibold text-white"
+                                        >
+                                            Online
+                                        </button>
+                                        <button
                                             v-if="bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0"
                                             type="button"
                                             @click="openProofModal(bill.id)"
                                             class="px-2 py-0.5 rounded bg-indigo-600/80 hover:bg-indigo-500 text-[10px] font-semibold text-white"
                                         >
-                                            Bayar
+                                            {{ midtrans?.enabled ? 'Bukti' : 'Bayar' }}
                                         </button>
                                     </div>
                                 </div>

@@ -50,6 +50,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by(($request->user()?->id ?? $request->ip()).'|wallet-pin');
         });
 
+        RateLimiter::for('midtrans-webhook', function (Request $request): Limit {
+            return Limit::perMinute(120)->by($request->ip());
+        });
+
         Vite::prefetch(concurrency: 3);
 
         // Pulihkan perintah db:seed asli Laravel dari override Stancl Tenancy

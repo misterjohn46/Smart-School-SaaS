@@ -34,6 +34,7 @@ export const adminMenus = [
     { label: 'E-Kantin & Stand', route: 'canteen.index', icon: 'shopping-bag' },
     { label: 'PPDB Murid Baru', route: 'academic.ppdb.index', icon: 'users' },
     { label: 'Website & Berita Sekolah', route: 'academic.website.index', icon: 'globe' },
+    { label: 'Integrasi WA & Payment', route: 'settings.integrations.index', icon: 'cog' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
     { label: 'Buku Tamu Digital', route: 'front-office.guestbook.index', icon: 'id-card' },
     { isHeader: true, label: 'Master Data Akademik' },
