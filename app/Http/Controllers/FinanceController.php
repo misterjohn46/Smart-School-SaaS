@@ -225,8 +225,8 @@ class FinanceController extends Controller
     public function uploadProof(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'student_profile_id' => 'required|integer|exists:student_profiles,id',
-            'bill_id' => 'required|integer|exists:student_bills,id',
+            'student_profile_id' => 'required|integer|min:1',
+            'bill_id' => 'required|integer|min:1',
             'amount' => 'required|numeric|min:1000',
             'reference_number' => 'required|string|max:100',
             'proof_file' => 'required|file|mimes:jpeg,png,jpg,pdf|max:3072',
@@ -241,24 +241,34 @@ class FinanceController extends Controller
             abort(403, 'Anda hanya dapat mengunggah bukti transfer untuk tagihan sendiri.');
         }
 
+        $bill = StudentBill::where('id', (int) $validated['bill_id'])
+            ->where('student_profile_id', $studentProfile->id)
+            ->first();
+
+        if (! $bill) {
+            return back()->withErrors(['bill_id' => 'Tagihan tidak ditemukan untuk profil siswa ini.']);
+        }
+
         // Disimpan di disk `secure`, bukan `public` maupun `local`. Bukti transfer
         // memuat data rekening dan identitas sehingga tidak boleh dapat diakses lewat
         // URL publik (/storage/...) tanpa pemeriksaan peran / kepemilikan.
         $filePath = $request->file('proof_file')->store('payment_proofs', self::PROOF_DISK);
 
         $this->financeService->processPayment(
-            (int) $validated['student_profile_id'],
-            [['bill_id' => (int) $validated['bill_id'], 'amount' => (float) $validated['amount']]],
+            $studentProfile->id,
+            [['bill_id' => $bill->id, 'amount' => (float) $validated['amount']]],
             'bank_transfer',
             (float) $validated['amount'],
             (int) $request->user()->id,
             $validated['reference_number'],
             $filePath,
             null,
-            $validated['notes'] ?? 'Unggahan bukti transfer orang tua'
+            $validated['notes'] ?? 'Unggahan bukti transfer orang tua/siswa'
         );
 
-        return back()->with('success', 'Bukti transfer berhasil diunggah dan sedang menunggu verifikasi kasir.');
+        $message = 'Bukti transfer berhasil diunggah dan sedang menunggu verifikasi kasir.';
+
+        return back()->with('status', $message)->with('success', $message);
     }
 
     /**

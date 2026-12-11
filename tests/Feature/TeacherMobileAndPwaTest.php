@@ -5,18 +5,24 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\RoleName;
+use App\Http\Controllers\FinanceController;
 use App\Models\AcademicYear;
 use App\Models\CbtBank;
 use App\Models\CbtExam;
 use App\Models\Classroom;
 use App\Models\Department;
+use App\Models\FeeCategory;
 use App\Models\GradeLevel;
 use App\Models\LessonSchedule;
+use App\Models\Payment;
 use App\Models\SchoolWebsite;
+use App\Models\StudentBill;
 use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -238,5 +244,114 @@ class TeacherMobileAndPwaTest extends TestCase
             ->where('cbtExam.title', 'UH 1 Aljabar')
             ->where('cbtExam.token', 'MAT999')
         );
+    }
+
+    public function test_parent_and_student_can_upload_transfer_proof_and_view_pending_status(): void
+    {
+        Storage::fake(FinanceController::PROOF_DISK);
+
+        $parent = User::factory()->create(['name' => 'Wali Murid Uji']);
+        $parent->assignRole(RoleName::Parent->value);
+
+        $studentUser = User::factory()->create(['name' => 'Anak Uji']);
+        $studentUser->assignRole(RoleName::Student->value);
+
+        $otherStudentUser = User::factory()->create(['name' => 'Siswa Lain']);
+        $otherStudentUser->assignRole(RoleName::Student->value);
+
+        $year = AcademicYear::create([
+            'name' => '2026/2027',
+            'semester' => 'ganjil',
+            'is_active' => true,
+        ]);
+
+        $category = FeeCategory::create([
+            'name' => 'SPP Bulanan',
+            'code' => 'SPP-TEST',
+            'default_amount' => 300000,
+        ]);
+
+        $studentProfile = StudentProfile::create([
+            'user_id' => $studentUser->id,
+            'parent_user_id' => $parent->id,
+            'nisn' => '0011223344',
+            'full_name' => 'Anak Uji',
+            'gender' => 'L',
+        ]);
+
+        $otherProfile = StudentProfile::create([
+            'user_id' => $otherStudentUser->id,
+            'nisn' => '0099112233',
+            'full_name' => 'Siswa Lain',
+            'gender' => 'P',
+        ]);
+
+        $bill = StudentBill::create([
+            'student_profile_id' => $studentProfile->id,
+            'fee_category_id' => $category->id,
+            'academic_year_id' => $year->id,
+            'bill_number' => 'INV/TEST/001',
+            'title' => 'SPP Desember 2026',
+            'month' => 12,
+            'year' => 2026,
+            'amount' => 300000,
+            'paid_amount' => 0,
+            'due_date' => now()->addDays(10),
+            'status' => 'unpaid',
+        ]);
+
+        $otherBill = StudentBill::create([
+            'student_profile_id' => $otherProfile->id,
+            'fee_category_id' => $category->id,
+            'academic_year_id' => $year->id,
+            'bill_number' => 'INV/TEST/002',
+            'title' => 'SPP Siswa Lain',
+            'month' => 12,
+            'year' => 2026,
+            'amount' => 300000,
+            'paid_amount' => 0,
+            'due_date' => now()->addDays(10),
+            'status' => 'unpaid',
+        ]);
+
+        // Tagihan milik siswa lain tidak boleh bisa dipakai untuk student_profile_id anak sendiri
+        $this->actingAs($parent)->post(route('finance.upload-proof'), [
+            'student_profile_id' => $studentProfile->id,
+            'bill_id' => $otherBill->id,
+            'amount' => 300000,
+            'reference_number' => 'TRF-MISMATCH',
+            'proof_file' => UploadedFile::fake()->image('bukti.jpg'),
+        ])->assertSessionHasErrors('bill_id');
+
+        // Upload bukti transfer valid dari akun orang tua
+        $this->actingAs($parent)->post(route('finance.upload-proof'), [
+            'student_profile_id' => $studentProfile->id,
+            'bill_id' => $bill->id,
+            'amount' => 300000,
+            'reference_number' => 'TRF-BRI-556677',
+            'proof_file' => UploadedFile::fake()->image('bukti-spp.jpg'),
+            'notes' => 'Transfer SPP Desember',
+        ])->assertRedirect();
+
+        $payment = Payment::where('reference_number', 'TRF-BRI-556677')->firstOrFail();
+        $this->assertSame('pending', $payment->status);
+
+        // Orang tua & siswa melihat riwayat bukti transfer pending beserta URL terproteksi
+        $this->actingAs($parent)->get(route('portal.parent'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Portal/ParentDashboard')
+                ->where('children.0.recent_proofs.0.reference_number', 'TRF-BRI-556677')
+                ->where('children.0.recent_proofs.0.status', 'pending')
+                ->where('children.0.recent_proofs.0.proof_url', route('finance.proof', $payment->hash_id))
+            );
+
+        $this->actingAs($studentUser)->get(route('portal.student'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Portal/StudentDashboard')
+                ->where('finances.recent_proofs.0.reference_number', 'TRF-BRI-556677')
+                ->where('finances.recent_proofs.0.status', 'pending')
+            );
     }
 }

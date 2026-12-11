@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import TransferProofModal from '@/Components/TransferProofModal.vue';
 
 const props = defineProps({
     student: Object,
@@ -29,12 +30,34 @@ const props = defineProps({
     },
     finances: {
         type: Object,
-        default: () => ({ unpaid_count: 0, total_arrears: 0, bills: [] }),
+        default: () => ({ unpaid_count: 0, total_arrears: 0, bills: [], recent_proofs: [] }),
+    },
+    flashStatus: {
+        type: String,
+        default: '',
     },
 });
 
 const activeNav = ref('home');
 const selectedDay = ref(props.todayKey || 'senin');
+const showBillDetails = ref(false);
+const showProofModal = ref(false);
+const selectedBillId = ref(null);
+
+const openProofModal = (billId = null) => {
+    selectedBillId.value = billId;
+    showProofModal.value = true;
+};
+
+const hasUnpaidBills = computed(() =>
+    (props.finances?.bills || []).some((bill) => bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0),
+);
+
+const proofStatusLabel = (status) => {
+    if (status === 'verified') return 'Terverifikasi';
+    if (status === 'rejected') return 'Ditolak';
+    return 'Menunggu Verifikasi';
+};
 
 const dayTabs = [
     { key: 'senin', label: 'Senin' },
@@ -84,6 +107,10 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
 
         <!-- Main Content Area -->
         <main class="max-w-md mx-auto px-4 py-4 space-y-4">
+            <div v-if="flashStatus" class="p-3 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-xs font-medium text-emerald-200">
+                {{ flashStatus }}
+            </div>
+
             <template v-if="activeNav === 'home'">
             <!-- 1. Digital Student ID Card (Glassmorphism) -->
             <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-800 to-slate-900 p-5 shadow-2xl border border-indigo-400/20">
@@ -303,17 +330,107 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
                     </span>
                 </div>
 
-                <div class="flex items-center justify-between rounded-xl bg-slate-900/60 border border-slate-700/40 p-3">
+                <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-900/60 border border-slate-700/40 p-3">
                     <div>
                         <div class="text-[11px] text-slate-400">Total Tunggakan Aktif</div>
                         <div class="text-base font-bold text-white mt-0.5">Rp {{ formatRupiah(finances.total_arrears) }}</div>
                     </div>
-                    <Link
-                        :href="route('wallet.index')"
-                        class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 transition"
+                    <div class="flex flex-wrap items-center justify-end gap-1.5">
+                        <button
+                            v-if="student?.id && hasUnpaidBills"
+                            type="button"
+                            @click="openProofModal()"
+                            class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition"
+                        >
+                            Upload Bukti
+                        </button>
+                        <button
+                            v-if="finances.bills?.length"
+                            type="button"
+                            @click="showBillDetails = !showBillDetails"
+                            class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 transition"
+                        >
+                            {{ showBillDetails ? 'Tutup' : 'Rincian' }}
+                        </button>
+                        <Link
+                            v-else
+                            :href="route('wallet.index')"
+                            class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 transition"
+                        >
+                            Lihat Dompet
+                        </Link>
+                    </div>
+                </div>
+
+                <div v-if="showBillDetails && finances.bills?.length" class="mt-2.5 space-y-2">
+                    <div
+                        v-for="bill in finances.bills"
+                        :key="bill.id"
+                        class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-700/50 flex items-center justify-between gap-2 text-xs"
                     >
-                        Lihat Dompet
-                    </Link>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-white truncate">{{ bill.title }}</div>
+                            <div class="text-[11px] text-slate-400">
+                                {{ bill.due_date ? `Jatuh tempo: ${bill.due_date}` : 'Tagihan sekolah' }}
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0 space-y-1">
+                            <div class="font-bold text-slate-100">Rp {{ formatRupiah(bill.remaining || bill.amount) }}</div>
+                            <div class="flex items-center justify-end gap-1.5">
+                                <span
+                                    class="text-[10px] font-bold uppercase"
+                                    :class="bill.status === 'paid' ? 'text-emerald-400' : 'text-amber-400'"
+                                >
+                                    {{ bill.status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
+                                </span>
+                                <button
+                                    v-if="student?.id && bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0"
+                                    type="button"
+                                    @click="openProofModal(bill.id)"
+                                    class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-[10px] font-semibold text-white"
+                                >
+                                    Bayar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-if="finances.recent_proofs?.length" class="mt-2.5 pt-2.5 border-t border-slate-700/50 space-y-1.5">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Riwayat Bukti Transfer</div>
+                    <div
+                        v-for="proof in finances.recent_proofs"
+                        :key="proof.id"
+                        class="p-2.5 rounded-xl bg-slate-900/50 border border-slate-700/40 flex items-center justify-between gap-2 text-xs"
+                    >
+                        <div class="min-w-0">
+                            <div class="font-semibold text-slate-200 truncate">
+                                Rp {{ formatRupiah(proof.amount) }} &bull; {{ proof.reference_number || proof.payment_number }}
+                            </div>
+                            <div class="text-[10px] text-slate-400">{{ proof.date }}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span
+                                class="px-2 py-0.5 rounded text-[10px] font-bold"
+                                :class="{
+                                    'bg-emerald-500/20 text-emerald-300': proof.status === 'verified',
+                                    'bg-rose-500/20 text-rose-300': proof.status === 'rejected',
+                                    'bg-amber-500/20 text-amber-300': proof.status === 'pending',
+                                }"
+                            >
+                                {{ proofStatusLabel(proof.status) }}
+                            </span>
+                            <a
+                                v-if="proof.proof_url"
+                                :href="proof.proof_url"
+                                target="_blank"
+                                rel="noopener"
+                                class="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                            >
+                                Bukti
+                            </a>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -459,5 +576,12 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
                 </Link>
             </div>
         </nav>
+        <TransferProofModal
+            :show="showProofModal"
+            :student-profile-id="student?.id || null"
+            :bills="finances?.bills || []"
+            :preselected-bill-id="selectedBillId"
+            @close="showProofModal = false"
+        />
     </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
+import TransferProofModal from '@/Components/TransferProofModal.vue';
 
 const props = defineProps({
     parent: Object,
@@ -20,6 +21,23 @@ const props = defineProps({
 });
 
 const showBillDetails = ref(false);
+const showProofModal = ref(false);
+const selectedBillId = ref(null);
+
+const openProofModal = (billId = null) => {
+    selectedBillId.value = billId;
+    showProofModal.value = true;
+};
+
+const hasUnpaidBills = computed(() =>
+    (activeChild.value?.bill_items || []).some((bill) => bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0),
+);
+
+const proofStatusLabel = (status) => {
+    if (status === 'verified') return 'Terverifikasi';
+    if (status === 'rejected') return 'Ditolak';
+    return 'Menunggu Verifikasi';
+};
 
 const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
 
@@ -69,6 +87,10 @@ const activeChild = computed(() => {
 
         <!-- Main Content -->
         <main class="max-w-lg mx-auto px-4 py-4 space-y-4">
+            <div v-if="flashStatus" class="p-3 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-xs font-medium text-emerald-200">
+                {{ flashStatus }}
+            </div>
+
             <!-- 1. Child Switcher (Jika memiliki lebih dari 1 anak) -->
             <div v-if="children.length > 1" class="flex gap-2 overflow-x-auto pb-1">
                 <button
@@ -172,7 +194,15 @@ const activeChild = computed(() => {
                         </div>
                     </div>
 
-                    <div class="mt-3 text-right">
+                    <div class="mt-3 flex flex-wrap items-center justify-end gap-2">
+                        <button
+                            v-if="hasUnpaidBills"
+                            type="button"
+                            @click="openProofModal()"
+                            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-md"
+                        >
+                            Upload Bukti Transfer
+                        </button>
                         <button
                             type="button"
                             @click="showBillDetails = !showBillDetails"
@@ -195,19 +225,66 @@ const activeChild = computed(() => {
                                         {{ bill.due_date ? `Jatuh tempo: ${bill.due_date}` : 'Tagihan sekolah' }}
                                     </div>
                                 </div>
-                                <div class="text-right shrink-0">
+                                <div class="text-right shrink-0 space-y-1">
                                     <div class="font-bold text-slate-100">Rp {{ formatRupiah(bill.remaining || bill.amount) }}</div>
-                                    <span
-                                        class="text-[10px] font-bold uppercase"
-                                        :class="bill.status === 'paid' ? 'text-emerald-400' : 'text-amber-400'"
-                                    >
-                                        {{ bill.status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
-                                    </span>
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <span
+                                            class="text-[10px] font-bold uppercase"
+                                            :class="bill.status === 'paid' ? 'text-emerald-400' : 'text-amber-400'"
+                                        >
+                                            {{ bill.status === 'paid' ? 'Lunas' : 'Belum Lunas' }}
+                                        </span>
+                                        <button
+                                            v-if="bill.status !== 'paid' && Number(bill.remaining ?? bill.amount ?? 0) > 0"
+                                            type="button"
+                                            @click="openProofModal(bill.id)"
+                                            class="px-2 py-0.5 rounded bg-indigo-600/80 hover:bg-indigo-500 text-[10px] font-semibold text-white"
+                                        >
+                                            Bayar
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                         <div v-else class="p-3 rounded-xl bg-slate-950/40 border border-slate-800 text-xs text-slate-400">
                             Belum ada catatan tagihan atau invoice untuk siswa ini.
+                        </div>
+                    </div>
+
+                    <div v-if="activeChild.recent_proofs?.length" class="mt-3 pt-3 border-t border-slate-800 space-y-2">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Riwayat Bukti Transfer</div>
+                        <div
+                            v-for="proof in activeChild.recent_proofs"
+                            :key="proof.id"
+                            class="p-2.5 rounded-xl bg-slate-950/50 border border-slate-800 flex items-center justify-between gap-2 text-xs"
+                        >
+                            <div class="min-w-0">
+                                <div class="font-semibold text-slate-200 truncate">
+                                    Rp {{ formatRupiah(proof.amount) }} &bull; {{ proof.reference_number || proof.payment_number }}
+                                </div>
+                                <div class="text-[10px] text-slate-400">{{ proof.date }}</div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span
+                                    class="px-2 py-0.5 rounded text-[10px] font-bold"
+                                    :class="{
+                                        'bg-emerald-500/20 text-emerald-300': proof.status === 'verified',
+                                        'bg-rose-500/20 text-rose-300': proof.status === 'rejected',
+                                        'bg-amber-500/20 text-amber-300': proof.status === 'pending',
+                                    }"
+                                >
+                                    {{ proofStatusLabel(proof.status) }}
+                                </span>
+                                <a
+                                    v-if="proof.proof_url"
+                                    :href="proof.proof_url"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300"
+                                >
+                                    Bukti
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -335,5 +412,13 @@ const activeChild = computed(() => {
                 </div>
             </div>
         </main>
+
+        <TransferProofModal
+            :show="showProofModal"
+            :student-profile-id="activeChild?.id || null"
+            :bills="activeChild?.bill_items || []"
+            :preselected-bill-id="selectedBillId"
+            @close="showProofModal = false"
+        />
     </div>
 </template>

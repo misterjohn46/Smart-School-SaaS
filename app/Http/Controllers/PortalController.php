@@ -8,6 +8,7 @@ use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\CbtExam;
 use App\Models\LessonSchedule;
+use App\Models\Payment;
 use App\Models\SchoolMeeting;
 use App\Models\SchoolWebsite;
 use App\Models\StudentBill;
@@ -114,6 +115,7 @@ class PortalController extends Controller
         $studentBills = $profile ? StudentBill::where('student_profile_id', $profile->id)->with('feeCategory')->get() : collect();
         $unpaidBillsCount = $studentBills->whereIn('status', ['unpaid', 'partial'])->count();
         $totalArrears = $studentBills->whereIn('status', ['unpaid', 'partial'])->sum(fn ($b) => $b->remaining_amount);
+        $recentProofs = $this->resolveTransferProofs($profile?->id);
 
         // Ambil ujian CBT aktif / terjadwal untuk kelas siswa
         $activeExam = $profile ? CbtExam::where(function ($q) use ($profile) {
@@ -169,6 +171,7 @@ class PortalController extends Controller
             'wallet' => $wallet,
             'cbtExam' => $cbtExam,
             'bkNotes' => $bkNotes,
+            'flashStatus' => $request->session()->get('status') ?? $request->session()->get('success'),
             'finances' => [
                 'unpaid_count' => $unpaidBillsCount,
                 'total_arrears' => (float) $totalArrears,
@@ -179,7 +182,9 @@ class PortalController extends Controller
                     'paid_amount' => (float) $b->paid_amount,
                     'remaining' => (float) $b->remaining_amount,
                     'status' => $b->status,
+                    'due_date' => $b->due_date?->format('d M Y'),
                 ]),
+                'recent_proofs' => $recentProofs,
             ],
         ]);
     }
@@ -237,6 +242,7 @@ class PortalController extends Controller
                         'status' => $b->status,
                         'due_date' => $b->due_date?->format('d M Y'),
                     ])->values(),
+                    'recent_proofs' => $this->resolveTransferProofs($child->id),
                     'bk_notes' => $this->resolveStudentBkNotes($child, $activeYear),
                 ];
             });
@@ -276,7 +282,7 @@ class PortalController extends Controller
             'children' => $children,
             'academicYear' => $activeYear?->name ?? 'Tahun Ajaran Aktif',
             'meetingInvitations' => $meetingInvitations,
-            'flashStatus' => $request->session()->get('status'),
+            'flashStatus' => $request->session()->get('status') ?? $request->session()->get('success'),
         ]);
     }
 
@@ -336,5 +342,36 @@ class PortalController extends Controller
         }
 
         return (string) config('app.name', 'SIAKAD & LMS Terpadu');
+    }
+
+    /**
+     * Ambil riwayat unggahan bukti transfer bank siswa untuk transparansi status verifikasi.
+     *
+     * @return list<array{id: int, payment_number: string, amount: float, reference_number: string|null, status: string, date: string, proof_url: string|null}>
+     */
+    private function resolveTransferProofs(?int $studentProfileId): array
+    {
+        if (! $studentProfileId) {
+            return [];
+        }
+
+        return Payment::where('student_profile_id', $studentProfileId)
+            ->where('payment_method', 'bank_transfer')
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->map(function (Payment $p) {
+                return [
+                    'id' => $p->id,
+                    'payment_number' => $p->payment_number,
+                    'amount' => (float) $p->amount,
+                    'reference_number' => $p->reference_number,
+                    'status' => $p->status,
+                    'date' => $p->payment_date->format('d M Y H:i'),
+                    'proof_url' => $p->proof_document ? route('finance.proof', $p->hash_id) : null,
+                ];
+            })
+            ->values()
+            ->all();
     }
 }
