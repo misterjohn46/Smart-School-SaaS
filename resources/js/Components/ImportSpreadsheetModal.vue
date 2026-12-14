@@ -29,7 +29,7 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'submitted']);
 const page = usePage();
 const fileInputRef = ref(null);
 const submittedHere = ref(false);
@@ -69,6 +69,7 @@ const submit = () => {
             if (fileInputRef.value) {
                 fileInputRef.value.value = '';
             }
+            emit('submitted');
         },
     });
 };

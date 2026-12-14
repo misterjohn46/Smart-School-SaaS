@@ -1,17 +1,36 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import ImportSpreadsheetModal from '@/Components/ImportSpreadsheetModal.vue';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
+import { onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
     students: Object,
     classrooms: Array,
     filters: Object,
     stats: Object,
+    studentImports: { type: Array, default: () => [] },
 });
 
 const page = usePage();
+const importStatuses = {
+    queued: 'Menunggu antrean',
+    running: 'Sedang diproses',
+    completed: 'Selesai',
+    failed: 'Gagal',
+};
+const { start: startImportPoll, stop: stopImportPoll } = usePoll(
+    4000,
+    { only: ['studentImports', 'students', 'stats'] },
+    { autoStart: false },
+);
+onMounted(() => {
+    watch(
+        () => props.studentImports.some(({ status }) => status === 'queued' || status === 'running'),
+        (active) => active ? startImportPoll() : stopImportPoll(),
+        { immediate: true },
+    );
+});
 
 // Reactive Filters
 const search = ref(props.filters.search || '');
@@ -281,6 +300,25 @@ const formatRupiah = (val) => {
                     <p class="text-sm font-bold text-emerald-300">{{ page.props.flash.status }}</p>
                 </div>
             </div>
+
+            <section v-if="studentImports.length" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <h2 class="border-b border-slate-200 px-4 py-3 text-sm font-bold text-slate-900">Impor siswa terakhir</h2>
+                <ul class="divide-y divide-slate-100">
+                    <li v-for="item in studentImports" :key="item.id" class="space-y-2 px-4 py-3 text-sm text-slate-700">
+                        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <p class="font-semibold">Impor #{{ item.id }} · {{ importStatuses[item.status] }}</p>
+                            <span>{{ item.imported }} berhasil, {{ item.skipped }} dilewati<span v-if="item.total"> dari {{ item.total }} baris</span></span>
+                        </div>
+                        <progress v-if="item.status === 'running'" aria-label="Progres impor siswa"
+                            class="h-2 w-full accent-indigo-600" :value="item.imported + item.skipped" :max="item.total" />
+                        <p v-if="item.failure" class="text-rose-700">{{ item.failure }}</p>
+                        <ul v-if="item.errors?.length" class="list-disc space-y-1 pl-5 text-xs text-slate-600">
+                            <li v-for="error in item.errors" :key="error">{{ error }}</li>
+                        </ul>
+                        <p v-if="item.skipped > item.errors?.length" class="text-xs text-slate-500">Menampilkan 15 catatan pertama.</p>
+                    </li>
+                </ul>
+            </section>
 
             <!-- 2. KPI Metrics Bar -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -768,11 +806,12 @@ const formatRupiah = (val) => {
         <ImportSpreadsheetModal
             :show="isImportModalOpen"
             title="Import Massal Data Siswa"
-            description="Unggah daftar siswa baru dari Excel (.xlsx) atau CSV. Akun login dan dompet siswa dibuat otomatis."
+            description="Unggah Excel (.xlsx) atau CSV hingga 3.000 baris (5 MB). Impor berjalan di latar belakang."
             :template-url="route('academic.students.template')"
             :import-url="route('academic.students.import')"
             :sample-columns="['full_name', 'email', 'nisn', 'classroom_name', 'gender', 'nik', 'parent_name', 'parent_phone_wa', 'address', 'password']"
             @close="isImportModalOpen = false"
+            @submitted="isImportModalOpen = false"
         />
 
         <!-- Modal Kenaikan Kelas / Kelulusan Massal -->

@@ -188,6 +188,10 @@ PDF dibuat dengan `barryvdh/laravel-dompdf`; ekspor memakai dukungan bawaan Fila
 (`openspout`, tanpa paket tambahan). Ekspor berjalan di queue — pastikan worker aktif
 di produksi (`php artisan queue:work`), jika tidak berkas ekspor tidak akan pernah jadi.
 
+Impor siswa CSV/XLSX (hingga 3.000 baris dan 5 MB) juga memerlukan worker antrean
+database (`php artisan queue:work database`) yang berjalan terus. Progres dan hasil
+dapat dilihat di Data Siswa setelah halaman ditutup atau dimuat ulang.
+
 Catatan keamanan ekspor: `Filament\Actions\Exports\Exporter` tidak memeriksa policy
 per baris, jadi pembatasan dilakukan di `AttendanceExporter::modifyQuery()`. Nilai teks
 bebas (nama, catatan) diberi prefix apostrof bila diawali `=`, `+`, `-`, atau `@` untuk

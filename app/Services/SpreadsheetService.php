@@ -14,6 +14,60 @@ use ZipArchive;
 class SpreadsheetService
 {
     /**
+     * @param  list<string>  $headers
+     * @param  list<string>  $example
+     */
+    public function streamXlsxTemplate(string $filename, array $headers, array $example): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($headers, $example): void {
+            $path = tempnam(sys_get_temp_dir(), 'school-xlsx-');
+            if ($path === false) {
+                throw new RuntimeException('Tidak dapat membuat template Excel.');
+            }
+
+            try {
+                $namespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+                $relationships = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+                $packageRelationships = 'http://schemas.openxmlformats.org/package/2006/relationships';
+                $sheet = '<worksheet xmlns="'.$namespace.'"><cols><col min="1" max="'.count($headers).'" width="23" customWidth="1" style="1"/></cols><sheetData>';
+                foreach ([$headers, $example] as $i => $row) {
+                    $sheet .= '<row r="'.($i + 1).'">';
+                    foreach ($row as $value) {
+                        $sheet .= '<c t="inlineStr" s="1"><is><t xml:space="preserve">'.htmlspecialchars($value, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</t></is></c>';
+                    }
+                    $sheet .= '</row>';
+                }
+                $sheet .= '</sheetData></worksheet>';
+
+                $parts = [
+                    '[Content_Types].xml' => '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+                    '_rels/.rels' => '<Relationships xmlns="'.$packageRelationships.'"><Relationship Id="rId1" Type="'.$relationships.'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+                    'xl/workbook.xml' => '<workbook xmlns="'.$namespace.'" xmlns:r="'.$relationships.'"><sheets><sheet name="Data Siswa" sheetId="1" r:id="rId1"/></sheets></workbook>',
+                    'xl/_rels/workbook.xml.rels' => '<Relationships xmlns="'.$packageRelationships.'"><Relationship Id="rId1" Type="'.$relationships.'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'.$relationships.'/styles" Target="styles.xml"/></Relationships>',
+                    'xl/worksheets/sheet1.xml' => $sheet,
+                    'xl/styles.xml' => '<styleSheet xmlns="'.$namespace.'"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+                ];
+                $zip = new ZipArchive;
+                if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
+                    throw new RuntimeException('Template Excel tidak dapat dibuka untuk penulisan.');
+                }
+                foreach ($parts as $part => $xml) {
+                    $zip->addFromString($part, $xml);
+                }
+                if (! $zip->close()) {
+                    throw new RuntimeException('Template Excel gagal disimpan.');
+                }
+
+                readfile($path);
+            } finally {
+                unlink($path);
+            }
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /**
      * Baca berkas CSV atau XLSX menjadi daftar baris asosiatif bernormalisasi header.
      *
      * @return list<array<string, string>>
@@ -28,8 +82,12 @@ class SpreadsheetService
         }
 
         $rawRows = $ext === 'xlsx'
-            ? $this->readXlsxRows($path, $maxRows + 1)
-            : $this->readCsvRows($path, $maxRows + 1);
+            ? $this->readXlsxRows($path, $maxRows + 2)
+            : $this->readCsvRows($path, $maxRows + 2);
+
+        if (count($rawRows) > $maxRows + 1) {
+            throw new RuntimeException("Berkas melebihi batas {$maxRows} baris data. Bagi berkas dan unggah kembali.");
+        }
 
         if (count($rawRows) < 2) {
             return [];
@@ -150,6 +208,15 @@ class SpreadsheetService
             throw new RuntimeException('Berkas Excel (.xlsx) tidak dapat dibuka atau korup.');
         }
 
+        foreach (['xl/sharedStrings.xml', 'xl/worksheets/sheet1.xml'] as $entry) {
+            $metadata = $zip->statName($entry);
+            if ($metadata !== false && $metadata['size'] > 8 * 1024 * 1024) {
+                $zip->close();
+
+                throw new RuntimeException('Isi lembar Excel terlalu besar. Bagi berkas atau gunakan CSV.');
+            }
+        }
+
         $sharedStrings = [];
         $sharedXml = $zip->getFromName('xl/sharedStrings.xml');
         if (is_string($sharedXml) && $sharedXml !== '') {
@@ -185,6 +252,9 @@ class SpreadsheetService
 
                 $ref = (string) $cellNode->getAttribute('r');
                 $colIndex = $this->columnIndexFromReference($ref, $maxColIndex + 1);
+                if ($colIndex >= 256) {
+                    throw new RuntimeException('Lembar Excel memiliki kolom di luar batas. Gunakan template impor.');
+                }
                 $maxColIndex = max($maxColIndex, $colIndex);
 
                 $type = (string) $cellNode->getAttribute('t');
@@ -228,6 +298,10 @@ class SpreadsheetService
         }
 
         $letters = strtoupper($matches[1]);
+        if (strlen($letters) > 3) {
+            throw new RuntimeException('Referensi kolom Excel tidak valid.');
+        }
+
         $index = 0;
         $length = strlen($letters);
 
