@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import TransferProofModal from '@/Components/TransferProofModal.vue';
 import { useMidtransSnap } from '@/Composables/useMidtransSnap';
 
@@ -48,6 +48,9 @@ const selectedDay = ref(props.todayKey || 'senin');
 const showBillDetails = ref(false);
 const showProofModal = ref(false);
 const selectedBillId = ref(null);
+const photoFailed = ref(false);
+const showPhoto = computed(() => props.student.photo_url && !photoFailed.value);
+watch(() => props.student.photo_url, () => { photoFailed.value = false; });
 const { isPayingOnline, paymentFeedback, payBillOnline } = useMidtransSnap();
 
 const openProofModal = (billId = null) => {
@@ -104,8 +107,9 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
         <header class="sticky top-0 z-30 backdrop-blur-md bg-slate-900/80 border-b border-slate-800/80 px-4 py-3">
             <div class="max-w-md mx-auto flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg">
-                        {{ student.name.charAt(0) }}
+                    <div class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-tr from-amber-500 to-indigo-600 font-bold text-white shadow-lg">
+                        <img v-if="showPhoto" :src="student.photo_url" alt="" class="size-full object-cover" @error="photoFailed = true" />
+                        <span v-else>{{ student.name.charAt(0) }}</span>
                     </div>
                     <div>
                         <h1 class="text-sm font-bold text-white leading-tight">{{ student.name }}</h1>
@@ -159,10 +163,15 @@ const formatRupiah = (amount) => Number(amount ?? 0).toLocaleString('id-ID');
                     </div>
                 </div>
 
-                <div class="space-y-1 mb-4">
-                    <div class="text-xl font-bold text-white tracking-wide">{{ student.name }}</div>
-                    <div class="text-xs text-indigo-200">Jurusan: {{ student.department }}</div>
-                    <div class="text-xs text-indigo-200">Wali Kelas: {{ student.homeroom_teacher }}</div>
+                <div class="mb-4 flex items-center gap-3">
+                    <img v-if="showPhoto" :src="student.photo_url" alt="Pas foto siswa"
+                        class="h-20 w-[3.75rem] shrink-0 rounded-lg border border-indigo-300/40 object-cover"
+                        @error="photoFailed = true" />
+                    <div class="min-w-0 space-y-1">
+                        <div class="break-words text-xl font-bold tracking-wide text-white">{{ student.name }}</div>
+                        <div class="text-xs text-indigo-200">Jurusan: {{ student.department }}</div>
+                        <div class="text-xs text-indigo-200">Wali Kelas: {{ student.homeroom_teacher }}</div>
+                    </div>
                 </div>
 
                 <div class="pt-3 border-t border-indigo-400/20 flex justify-between items-center text-xs">

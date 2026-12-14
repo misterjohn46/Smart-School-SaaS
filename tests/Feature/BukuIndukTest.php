@@ -155,6 +155,17 @@ class BukuIndukTest extends TestCase
         $csvResponse->assertOk();
         $this->assertInstanceOf(StreamedResponse::class, $csvResponse->baseResponse);
         $this->assertStringContainsString('20260001', $csvResponse->streamedContent());
+
+        $this->actingAs($this->studentUser)->get('/portal/siswa')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Portal/StudentDashboard')
+                ->where('student.photo_url', '/portal/siswa/foto')
+                ->missing('student.photo_path'));
+        $this->get('/portal/siswa/foto')->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->actingAs($this->teacher)->get('/portal/siswa/foto')->assertForbidden();
+
+        $otherStudent = User::factory()->create()->assignRole('siswa');
+        $this->actingAs($otherStudent)->get('/portal/siswa/foto?student_id='.$this->student->id)->assertNotFound();
     }
 
     public function test_admin_can_record_mutation_and_cross_tenant_buku_induk_is_isolated(): void

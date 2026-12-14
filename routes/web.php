@@ -121,6 +121,8 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 */
 Route::middleware(['auth'])->group(function () {
     Route::get('/portal/siswa', [PortalController::class, 'student'])->name('portal.student');
+    Route::get('/portal/siswa/foto', [PortalController::class, 'studentPhoto'])
+        ->middleware('role:siswa')->name('portal.student.photo');
     Route::get('/portal/orangtua', [PortalController::class, 'parent'])->name('portal.parent');
     Route::get('/portal/orangtua/meetings/{id}/invitation-pdf', [MeetingController::class, 'parentInvitationPdf'])
         ->middleware('role:orang_tua|admin|kepala_sekolah')

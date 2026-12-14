@@ -17,8 +17,10 @@ use App\Models\StudentViolation;
 use App\Models\StudentWallet;
 use App\Services\IntegrationConfigService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PortalController extends Controller
 {
@@ -158,6 +160,7 @@ class PortalController extends Controller
             'student' => [
                 'id' => $profile?->id,
                 'name' => $user->name,
+                'photo_url' => $profile?->photo_path ? route('portal.student.photo', absolute: false) : null,
                 'email' => $user->email,
                 'nisn' => $profile?->nisn ?? $user->nisn ?? '-',
                 'classroom' => $profile?->classroom?->name ?? 'Belum Ditempatkan',
@@ -189,6 +192,28 @@ class PortalController extends Controller
                 ]),
                 'recent_proofs' => $recentProofs,
             ],
+        ]);
+    }
+
+    public function studentPhoto(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+        $profile = StudentProfile::where('user_id', $user->id)
+            ->where('tenant_id', $user->tenant_id)
+            ->firstOrFail();
+        $path = $profile->photo_path;
+
+        abort_unless(is_string($path) && str_starts_with($path, 'buku_induk/photos/') && ! str_contains($path, '..'), 404);
+
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($path), 404);
+        $mime = $disk->mimeType($path);
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+
+        return $disk->response($path, headers: [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
