@@ -20,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -185,14 +186,7 @@ class CbtController extends Controller
     {
         $bank = $this->resolveBank($bankId);
 
-        $validated = $request->validate([
-            'question_text' => ['required', 'string'],
-            'question_type' => ['required', 'in:multiple_choice,essay,true_false,short_answer,matching'],
-            'options' => ['nullable', 'array'],
-            'correct_answer' => ['nullable', 'string'],
-            'explanation' => ['nullable', 'string'],
-            'score_weight' => ['required', 'integer', 'min:1'],
-        ]);
+        $validated = $this->validateManualQuestion($request);
 
         $bank->questions()->create([
             'question_text' => $validated['question_text'],
@@ -217,14 +211,7 @@ class CbtController extends Controller
     {
         $question = $this->resolveQuestion($id);
 
-        $validated = $request->validate([
-            'question_text' => ['required', 'string'],
-            'question_type' => ['required', 'in:multiple_choice,essay,true_false,short_answer,matching'],
-            'options' => ['nullable', 'array'],
-            'correct_answer' => ['nullable', 'string'],
-            'explanation' => ['nullable', 'string'],
-            'score_weight' => ['required', 'integer', 'min:1'],
-        ]);
+        $validated = $this->validateManualQuestion($request);
 
         $question->update([
             'question_text' => $validated['question_text'],
@@ -236,6 +223,52 @@ class CbtController extends Controller
         ]);
 
         return back()->with('success', 'Butir soal berhasil diperbarui.');
+    }
+
+    private function validateManualQuestion(Request $request): array
+    {
+        $data = $request->validate([
+            'question_text' => ['required', 'string'],
+            'question_type' => ['required', 'in:multiple_choice,essay,true_false,short_answer,matching'],
+            'options' => ['nullable', 'array', 'max:10'],
+            'options.*.key' => ['required', 'string', 'regex:/^(?:[A-E]|[1-5])$/D', 'distinct'],
+            'options.*.text' => ['required', 'string'],
+            'correct_answer' => ['required_unless:question_type,essay', 'nullable', 'string', 'max:50'],
+            'explanation' => ['nullable', 'string'],
+            'score_weight' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $type = $data['question_type'];
+        $answer = trim((string) ($data['correct_answer'] ?? ''));
+        $keys = array_column($data['options'] ?? [], 'key');
+        $answerKeys = array_map('trim', explode(',', strtoupper($answer)));
+        if ($type === 'multiple_choice' && (count($keys) < 2 || count(array_unique($answerKeys)) !== count($answerKeys)
+            || array_diff($answerKeys, $keys) !== [])) {
+            throw ValidationException::withMessages(['correct_answer' => 'Kunci harus cocok dengan opsi yang tersedia.']);
+        }
+        if ($type === 'true_false' && ! in_array(strtoupper($answer), ['BENAR', 'SALAH', 'TRUE', 'FALSE'], true)) {
+            throw ValidationException::withMessages(['correct_answer' => 'Pilih Benar atau Salah sebagai kunci.']);
+        }
+        if ($type === 'short_answer' && ! preg_match('/[^\\s\\/|]/u', $answer)) {
+            throw ValidationException::withMessages(['correct_answer' => 'Isi minimal satu kunci jawaban singkat.']);
+        }
+        if ($type === 'matching') {
+            $prompts = array_filter($keys, 'ctype_digit');
+            $choices = array_diff($keys, $prompts);
+            $matched = [];
+            foreach ($answerKeys as $pair) {
+                [$prompt, $choice] = array_pad(explode('-', $pair, 2), 2, '');
+                if (! in_array($prompt, $prompts, true) || ! in_array($choice, $choices, true) || isset($matched[$prompt])) {
+                    throw ValidationException::withMessages(['correct_answer' => 'Setiap pernyataan harus memiliki satu pasangan dari pilihan yang tersedia.']);
+                }
+                $matched[$prompt] = $choice;
+            }
+            if (count($prompts) < 2 || count($choices) < 2 || count($matched) !== count($prompts)) {
+                throw ValidationException::withMessages(['correct_answer' => 'Isi kunci untuk semua pernyataan, dengan minimal dua pilihan.']);
+            }
+        }
+
+        return $data;
     }
 
     /**
@@ -601,6 +634,8 @@ class CbtController extends Controller
                     'id' => $q->id,
                     'question_text' => $q->question_text,
                     'question_type' => $q->question_type,
+                    'is_complex' => $q->question_type === 'multiple_choice' && str_contains((string) $q->correct_answer, ','),
+                    'matching_keys' => $q->question_type === 'matching' ? $this->matchingPromptKeys($q) : [],
                     'options' => $q->options,
                     'score_weight' => $q->score_weight,
                 ];
@@ -753,6 +788,19 @@ class CbtController extends Controller
         ]);
 
         return redirect()->route('portal.cbt.result', $exam->id)->with('success', 'Ujian Anda telah berhasil dikirimkan!');
+    }
+
+    /** @return list<string> */
+    private function matchingPromptKeys(CbtQuestion $question): array
+    {
+        $keys = array_filter(array_column($question->options ?? [], 'key'), fn ($key): bool => is_string($key) && ctype_digit($key));
+        if ($keys === []) {
+            preg_match_all('/(?:^|,)\s*(\d+)\s*[-:>]/', (string) $question->correct_answer, $parts);
+            $keys = $parts[1];
+        }
+        sort($keys, SORT_NATURAL);
+
+        return array_values(array_unique($keys));
     }
 
     /**

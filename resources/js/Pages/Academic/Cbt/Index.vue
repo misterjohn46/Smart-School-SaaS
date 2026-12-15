@@ -75,6 +75,18 @@ const questionForm = useForm({
     explanation: '',
     score_weight: 10,
 });
+const questionKind = ref('multiple_choice');
+const complexKeys = ref([]);
+const matchingRows = ref([]);
+const addMatchingRow = () => matchingRows.value.push({ prompt: '', choice: '', answer: '' });
+const matchingChoiceKey = (index) => String.fromCharCode(65 + index);
+
+const resetQuestionAnswer = () => {
+    questionForm.clearErrors();
+    questionForm.correct_answer = questionKind.value === 'multiple_choice' ? 'A' : '';
+    complexKeys.value = [];
+    matchingRows.value = [{ prompt: '', choice: '', answer: '' }, { prompt: '', choice: '', answer: '' }];
+};
 
 // Form Sesi Ujian
 const examForm = useForm({
@@ -207,6 +219,8 @@ const openCreateQuestionModal = (bank) => {
     isEditingQuestion.value = false;
     editingQuestion.value = null;
     questionForm.reset();
+    questionKind.value = 'multiple_choice';
+    resetQuestionAnswer();
     questionForm.question_type = 'multiple_choice';
     questionForm.options = [
         { key: 'A', text: '' },
@@ -222,6 +236,25 @@ const openCreateQuestionModal = (bank) => {
 const submitQuestion = () => {
     if (!selectedBankForQuestion.value) return;
     const bankId = selectedBankForQuestion.value.hashid || selectedBankForQuestion.value.id;
+    if (questionKind.value === 'complex' && complexKeys.value.length < 2) {
+        questionForm.setError('correct_answer', 'Pilih minimal dua jawaban yang benar.');
+        return;
+    }
+    questionForm.transform((data) => {
+        const kind = questionKind.value;
+        const multipleChoice = kind === 'multiple_choice' || kind === 'complex';
+        return {
+            ...data,
+            question_type: multipleChoice ? 'multiple_choice' : kind,
+            options: multipleChoice ? data.options : kind === 'matching' ? matchingRows.value.flatMap((row, index) => [
+                { key: String(index + 1), text: row.prompt },
+                { key: matchingChoiceKey(index), text: row.choice },
+            ]) : null,
+            correct_answer: kind === 'complex' ? complexKeys.value.join(', ')
+                : kind === 'matching' ? matchingRows.value.map((row, index) => `${index + 1}-${row.answer}`).join(', ')
+                : data.correct_answer,
+        };
+    });
 
     if (isEditingQuestion.value && editingQuestion.value) {
         const qId = editingQuestion.value.hashid || editingQuestion.value.id;
@@ -923,6 +956,16 @@ const copyToClipboard = (text) => {
                 </div>
 
                 <form @submit.prevent="submitQuestion" class="space-y-4">
+                    <label class="block text-xs font-bold text-slate-700">
+                        Jenis soal
+                        <select v-model="questionKind" @change="resetQuestionAnswer" class="mt-1 block w-full rounded-xl border-slate-300 text-sm">
+                            <option value="multiple_choice">Pilihan ganda</option>
+                            <option value="complex">Pilihan ganda kompleks</option>
+                            <option value="true_false">Benar / Salah</option>
+                            <option value="matching">Menjodohkan</option>
+                            <option value="short_answer">Jawaban singkat</option>
+                        </select>
+                    </label>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Pertanyaan / Soal</label>
                         <textarea
@@ -945,7 +988,7 @@ const copyToClipboard = (text) => {
                                 required
                             />
                         </div>
-                        <div>
+                        <div v-if="questionKind === 'multiple_choice'">
                             <label class="block text-xs font-bold text-slate-700 mb-1">Kunci Jawaban Benar</label>
                             <select
                                 v-model="questionForm.correct_answer"
@@ -961,9 +1004,10 @@ const copyToClipboard = (text) => {
                     </div>
 
                     <!-- Pilihan Ganda A - D -->
-                    <div class="space-y-2 pt-2 border-t border-slate-100">
-                        <label class="block text-xs font-bold text-slate-700">Pilihan Jawaban (Multiple Choice)</label>
+                    <div v-if="['multiple_choice', 'complex'].includes(questionKind)" class="space-y-2 pt-2 border-t border-slate-100">
+                        <p class="text-xs font-bold text-slate-700">{{ questionKind === 'complex' ? 'Pilihan jawaban (centang minimal dua kunci)' : 'Pilihan jawaban' }}</p>
                         <div v-for="opt in questionForm.options" :key="opt.key" class="flex items-center gap-2">
+                            <input v-if="questionKind === 'complex'" v-model="complexKeys" type="checkbox" :value="opt.key" :aria-label="`Opsi ${opt.key} benar`" />
                             <span class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-black shrink-0">
                                 {{ opt.key }}
                             </span>
@@ -971,17 +1015,51 @@ const copyToClipboard = (text) => {
                                 v-model="opt.text"
                                 type="text"
                                 :placeholder="`Teks pilihan ${opt.key}...`"
+                                :aria-label="`Teks pilihan ${opt.key}`"
                                 class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
                                 required
                             />
                         </div>
                     </div>
+                    <label v-else-if="questionKind === 'true_false'" class="block text-xs font-bold text-slate-700">
+                        Kunci jawaban
+                        <select v-model="questionForm.correct_answer" required class="mt-1 block w-full rounded-xl border-slate-300 text-sm">
+                            <option value="" disabled>Pilih kunci</option>
+                            <option value="BENAR">Benar</option>
+                            <option value="SALAH">Salah</option>
+                        </select>
+                    </label>
+                    <label v-else-if="questionKind === 'short_answer'" class="block text-xs font-bold text-slate-700">
+                        Kunci jawaban singkat
+                        <input v-model="questionForm.correct_answer" required type="text" placeholder="Contoh: Jakarta | DKI Jakarta" class="mt-1 block w-full rounded-xl border-slate-300 text-sm" />
+                    </label>
+                    <fieldset v-else class="space-y-3">
+                        <legend class="text-xs font-bold text-slate-700">Pernyataan, pilihan, dan kunci pasangan</legend>
+                        <div v-for="(row, index) in matchingRows" :key="index" class="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-3">
+                            <label class="text-xs">Pernyataan {{ index + 1 }}
+                                <input v-model="row.prompt" required class="mt-1 block w-full rounded-lg border-slate-300 text-sm" />
+                            </label>
+                            <label class="text-xs">Pilihan {{ matchingChoiceKey(index) }}
+                                <input v-model="row.choice" required class="mt-1 block w-full rounded-lg border-slate-300 text-sm" />
+                            </label>
+                            <label class="text-xs">Kunci untuk {{ index + 1 }}
+                                <select v-model="row.answer" required class="mt-1 block w-full rounded-lg border-slate-300 text-sm">
+                                    <option value="" disabled>Pilih pasangan</option>
+                                    <option v-for="(choice, choiceIndex) in matchingRows" :key="choiceIndex" :value="matchingChoiceKey(choiceIndex)">
+                                        {{ matchingChoiceKey(choiceIndex) }}{{ choice.choice ? ` – ${choice.choice}` : '' }}
+                                    </option>
+                                </select>
+                            </label>
+                        </div>
+                        <button v-if="matchingRows.length < 5" type="button" class="text-xs font-semibold text-indigo-700" @click="addMatchingRow">+ Tambah baris</button>
+                    </fieldset>
+                    <p v-if="questionForm.errors.correct_answer || questionForm.errors.options" role="alert" class="text-xs text-rose-700">{{ questionForm.errors.correct_answer || questionForm.errors.options }}</p>
 
                     <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
                         <button type="button" @click="isQuestionModalOpen = false" class="px-4 py-2 border rounded-xl text-xs font-semibold">
                             Batal
                         </button>
-                        <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">
+                        <button type="submit" :disabled="questionForm.processing" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold disabled:opacity-50">
                             Simpan Butir Soal
                         </button>
                     </div>

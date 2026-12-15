@@ -79,9 +79,7 @@ const formatQuestionText = formatMathText;
 // =========================================================================
 
 const isComplexQuestion = computed(() => {
-    if (!currentQuestion.value) return false;
-    const ans = currentQuestion.value.correct_answer || '';
-    return ans.includes(',') || currentQuestion.value.question_type === 'multiple_choice_complex';
+    return currentQuestion.value?.is_complex || currentQuestion.value?.question_type === 'multiple_choice_complex';
 });
 
 const isOptionSelected = (key) => {
@@ -128,20 +126,13 @@ const handleEssayInput = (e) => {
 
 // Helpers untuk Soal Menjodohkan (Matching)
 const getMatchingPairsList = (q) => {
-    if (!q || !q.correct_answer) return [{ key: '1' }, { key: '2' }, { key: '3' }];
-    const pairs = String(q.correct_answer).split(',').map(s => s.trim());
-    const list = [];
-    pairs.forEach(p => {
-        const parts = p.split(/[\-:\>]/);
-        if (parts[0]) {
-            list.push({ key: parts[0].trim() });
-        }
-    });
-    return list.length > 0 ? list : [{ key: '1' }, { key: '2' }, { key: '3' }];
+    const keys = q?.matching_keys?.length ? q.matching_keys : ['1', '2', '3'];
+    return keys.map(key => ({ key, text: q?.options?.find(option => option.key === key)?.text }));
 };
 
 const getMatchingTargetChoices = (q) => {
-    return ['A', 'B', 'C', 'D', 'E'];
+    const choices = (q?.options || []).filter(option => /^[A-E]$/.test(option.key));
+    return choices.length ? choices : ['A', 'B', 'C', 'D', 'E'].map(key => ({ key }));
 };
 
 const getSelectedMatchingChoice = (qId, pairKey) => {
@@ -514,7 +505,7 @@ onBeforeUnmount(() => {
                                         {{ pair.key }}
                                     </span>
                                     <span class="text-xs sm:text-sm text-slate-200 font-medium">
-                                        Pernyataan No. {{ pair.key }}
+                                        {{ pair.text || `Pernyataan No. ${pair.key}` }}
                                     </span>
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -525,8 +516,8 @@ onBeforeUnmount(() => {
                                         class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 text-xs font-bold focus:ring-2 focus:ring-indigo-500 cursor-pointer"
                                     >
                                         <option value="">-- Pilih Opsi --</option>
-                                        <option v-for="c in getMatchingTargetChoices(currentQuestion)" :key="c" :value="c">
-                                            Opsi {{ c }}
+                                        <option v-for="choice in getMatchingTargetChoices(currentQuestion)" :key="choice.key" :value="choice.key">
+                                            {{ choice.key }} · {{ choice.text || `Opsi ${choice.key}` }}
                                         </option>
                                     </select>
                                 </div>

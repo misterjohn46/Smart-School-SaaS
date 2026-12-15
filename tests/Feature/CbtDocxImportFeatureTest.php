@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\CbtDocxImporterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -133,6 +134,72 @@ class CbtDocxImportFeatureTest extends TestCase
         $this->assertSame(8, $this->bank->fresh()->total_questions);
 
         @unlink($tempDocx);
+    }
+
+    public function test_manually_created_question_types_work_in_the_student_arena(): void
+    {
+        $bankUrl = route('academic.cbt.questions.store', $this->bank->id);
+        $matchingOptions = [
+            ['key' => '1', 'text' => 'CPU'],
+            ['key' => '2', 'text' => 'RAM'],
+            ['key' => 'A', 'text' => 'Memori'],
+            ['key' => 'B', 'text' => 'Prosesor'],
+        ];
+        $questions = [
+            ['multiple_choice', 'A, C', [
+                ['key' => 'A', 'text' => 'Besi'],
+                ['key' => 'B', 'text' => 'Oksigen'],
+                ['key' => 'C', 'text' => 'Tembaga'],
+            ], 'C,A'],
+            ['true_false', 'BENAR', null, 'TRUE'],
+            ['short_answer', 'Jakarta | DKI Jakarta', null, 'dki jakarta'],
+            ['matching', '1-B, 2-A', $matchingOptions, '1-B,2-A'],
+        ];
+        $this->actingAs($this->studentUser)->post($bankUrl, [])->assertForbidden();
+        $this->actingAs($this->teacher)->post($bankUrl, [
+            'question_text' => 'Pasangan tanpa kunci lengkap',
+            'question_type' => 'matching',
+            'options' => $matchingOptions,
+            'correct_answer' => '1-B',
+            'score_weight' => 25,
+        ])->assertSessionHasErrors('correct_answer');
+
+        $answers = [];
+        foreach ($questions as [$type, $key, $options, $answer]) {
+            $this->post($bankUrl, [
+                'question_text' => "Soal {$type}",
+                'question_type' => $type,
+                'options' => $options,
+                'correct_answer' => $key,
+                'score_weight' => 25,
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $answers[$this->bank->questions()->latest('id')->firstOrFail()->id] = $answer;
+        }
+
+        $exam = CbtExam::create([
+            'cbt_bank_id' => $this->bank->id,
+            'classroom_id' => $this->classroom->id,
+            'title' => 'Ujian soal manual',
+            'token' => 'MAN123',
+            'duration_minutes' => 60,
+            'status' => 'published',
+            'randomize_questions' => false,
+        ]);
+        $submission = CbtSubmission::create([
+            'cbt_exam_id' => $exam->id,
+            'student_profile_id' => $this->studentProfile->id,
+            'status' => 'in_progress',
+            'started_at' => now(),
+        ]);
+        $this->actingAs($this->studentUser)->get(route('portal.cbt.arena', $exam->id))->assertInertia(fn (Assert $page) => $page
+            ->where('questions.0.is_complex', true)
+            ->missing('questions.0.correct_answer')
+            ->where('questions.3.matching_keys', ['1', '2'])
+            ->where('questions.3.options', $matchingOptions)
+            ->missing('questions.3.correct_answer'));
+        $this->post(route('portal.cbt.finish', $exam->id), ['answers' => $answers])
+            ->assertRedirect(route('portal.cbt.result', $exam->id));
+        $this->assertSame(100.0, (float) $submission->refresh()->total_score);
     }
 
     public function test_complex_multiple_choice_grading_evaluates_correctly(): void
