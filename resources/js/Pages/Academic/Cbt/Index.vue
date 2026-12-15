@@ -566,19 +566,19 @@ const copyToClipboard = (text) => {
 
                             <div class="flex flex-wrap items-center gap-2">
                                 <a
-                                    :href="route('academic.cbt.banks.export-template', bank.hashid || bank.id)"
+                                    :href="route('academic.cbt.template-docx')"
                                     download
                                     class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors"
-                                    title="Unduh Format CSV Soal"
+                                    title="Unduh template soal Word (.docx)"
                                 >
-                                    <span>📥</span> Template CSV
+                                    <span>📥</span> Template Word
                                 </a>
                                 <button
                                     @click="openImportModal(bank)"
                                     class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors"
-                                    title="Impor Soal Massal dari CSV"
+                                    title="Impor soal dari Word (.docx) atau CSV"
                                 >
-                                    <span>📤</span> Impor CSV
+                                    <span>📤</span> Impor Soal
                                 </button>
                                 <button
                                     @click="openCreateQuestionModal(bank)"
@@ -1137,7 +1137,7 @@ const copyToClipboard = (text) => {
                         </span>
                         <a
                             :href="route('academic.cbt.template-docx')"
-                            target="_blank"
+                            download
                             class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-sm transition"
                         >
                             <span>📥</span> Template Word (.docx)
@@ -1159,6 +1159,12 @@ const copyToClipboard = (text) => {
                             class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
                         />
                         <div v-if="importForm.errors.file" class="text-rose-500 text-xs mt-1">{{ importForm.errors.file }}</div>
+                        <a v-if="selectedBankForImport"
+                            :href="route('academic.cbt.banks.export-template', selectedBankForImport.hashid || selectedBankForImport.id)"
+                            download
+                            class="mt-2 inline-block text-xs font-medium text-indigo-700 hover:underline">
+                            Unduh template CSV (opsional)
+                        </a>
                     </div>
 
                     <div class="flex items-center justify-between pt-3 border-t border-slate-100">
