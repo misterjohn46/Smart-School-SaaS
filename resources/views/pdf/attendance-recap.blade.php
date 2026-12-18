@@ -5,14 +5,13 @@
     <title>Rekap Presensi Bulanan - {{ $schoolInfo['name'] }}</title>
     <style>
         @page {
-            size: a4 landscape;
-            margin: 10mm 9mm;
+            margin: 9mm 8mm;
         }
         * {
             box-sizing: border-box;
         }
         body {
-            font-family: 'DejaVu Sans', Arial, sans-serif;
+            font-family: DejaVu Sans, sans-serif;
             font-size: 8px;
             line-height: 1.25;
             color: #0f172a;
@@ -64,15 +63,14 @@
         table.matrix {
             width: 100%;
             border-collapse: collapse;
-            table-layout: fixed;
         }
         table.matrix th,
         table.matrix td {
             border: 1px solid #94a3b8;
-            padding: 2.5px 1px;
+            padding: 2px 1px;
             text-align: center;
             vertical-align: middle;
-            font-size: 7.2px;
+            font-size: 7px;
         }
         table.matrix thead th {
             background-color: #e2e8f0;
@@ -81,27 +79,26 @@
         }
         table.matrix th.col-no,
         table.matrix td.col-no {
-            width: 5.5mm;
+            width: 16px;
         }
         table.matrix th.col-name,
         table.matrix td.col-name {
-            width: 44mm;
+            width: 135px;
             text-align: left;
-            padding: 2.5px 4px;
-            overflow: hidden;
+            padding: 2px 4px;
         }
         table.matrix th.col-day,
         table.matrix td.col-day {
-            width: 5.4mm;
+            width: 14px;
         }
         table.matrix th.col-sum,
         table.matrix td.col-sum {
-            width: 6.4mm;
+            width: 17px;
             font-weight: bold;
         }
         table.matrix th.col-pct,
         table.matrix td.col-pct {
-            width: 10.5mm;
+            width: 30px;
             font-weight: bold;
         }
         .sub-id {

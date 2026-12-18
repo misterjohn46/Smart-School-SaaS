@@ -50,8 +50,70 @@ const exportParams = computed(() => ({
     search: search.value || undefined,
 }));
 
-const csvUrl = computed(() => route('attendance.recap.export-csv', exportParams.value));
-const pdfUrl = computed(() => route('attendance.recap.export-pdf', exportParams.value));
+const toSameOriginPath = (raw) => {
+    if (typeof window === 'undefined') {
+        return raw;
+    }
+    try {
+        const u = new URL(raw, window.location.origin);
+        return `${u.pathname}${u.search}`;
+    } catch {
+        return raw;
+    }
+};
+
+const csvUrl = computed(() => toSameOriginPath(route('attendance.recap.export-csv', exportParams.value)));
+const pdfUrl = computed(() => toSameOriginPath(route('attendance.recap.export-pdf', exportParams.value)));
+
+const isDownloadingPdf = ref(false);
+const pdfError = ref('');
+
+const downloadPdf = async () => {
+    isDownloadingPdf.value = true;
+    pdfError.value = '';
+
+    try {
+        const response = await fetch(pdfUrl.value, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json, application/pdf',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        if (!response.ok || !contentType.includes('application/pdf')) {
+            if (contentType.includes('application/json')) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload?.message || `Gagal membuat PDF (HTTP ${response.status}).`);
+            }
+            throw new Error(
+                response.redirected
+                    ? 'Sesi habis atau filter tidak valid. Silakan muat ulang halaman dan coba lagi.'
+                    : `Server gagal menghasilkan PDF (HTTP ${response.status}).`
+            );
+        }
+
+        const disposition = response.headers.get('content-disposition') || '';
+        const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+        const filename = match?.[1] ? decodeURIComponent(match[1]) : `Rekap_Presensi_${month.value || 'bulanan'}.pdf`;
+
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    } catch (err) {
+        pdfError.value = err?.message || 'Gagal mengunduh berkas PDF.';
+    } finally {
+        isDownloadingPdf.value = false;
+    }
+};
 
 const cellClass = (code, isHoliday) => {
     switch (code) {
@@ -99,8 +161,8 @@ const submitTeacherMark = () => {
     <div class="min-h-screen bg-slate-50 font-sans text-slate-800 flex">
         <Sidebar sectionTitle="Operasional Sekolah" />
 
-        <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
-            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-0 z-30 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div class="flex-1 lg:pl-64 flex flex-col min-w-0 pt-14 lg:pt-0">
+            <header class="h-auto min-h-16 py-3 border-b border-slate-200 bg-white sticky top-14 lg:top-0 z-20 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -130,12 +192,14 @@ const submitTeacherMark = () => {
                     >
                         Export CSV
                     </a>
-                    <a
-                        :href="pdfUrl"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                    <button
+                        type="button"
+                        @click="downloadPdf"
+                        :disabled="isDownloadingPdf"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm transition"
                     >
-                        Unduh / Cetak PDF (1 Lembar)
-                    </a>
+                        {{ isDownloadingPdf ? 'Menyiapkan PDF...' : 'Unduh / Cetak PDF (1 Lembar)' }}
+                    </button>
                 </div>
             </header>
 
@@ -145,6 +209,12 @@ const submitTeacherMark = () => {
                     class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-bold text-emerald-800"
                 >
                     {{ page.props.flash.status }}
+                </div>
+                <div
+                    v-if="pdfError || Object.keys(page.props.errors || {}).length"
+                    class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs font-bold text-rose-800"
+                >
+                    {{ pdfError || Object.values(page.props.errors)[0] }}
                 </div>
 
                 <!-- KPI Cards -->
