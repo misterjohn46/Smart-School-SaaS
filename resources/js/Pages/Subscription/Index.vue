@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import { Head, useForm, usePage } from '@inertiajs/vue3';
 import Sidebar from '@/Components/Sidebar.vue';
-import { useMidtransSnap } from '@/composables/useMidtransSnap';
+import { useMidtransSnap } from '@/Composables/useMidtransSnap';
 
 const props = defineProps({
     school: Object,
