@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Jobs\SendStarsenderWhatsappJob;
 use App\Models\Attendance;
 use App\Models\AttendanceDevice;
 use App\Models\SchoolGeofence;
@@ -22,10 +23,6 @@ class AttendanceService
      * rentang 3 menit sehingga tidak ada duplikasi / pemalsuan data presensi.
      */
     public const RFID_TAP_COOLDOWN_SECONDS = 180;
-
-    public function __construct(
-        protected ?StarsenderService $starsenderService = null
-    ) {}
 
     /**
      * Sisa waktu cooldown (detik) sejak tap terakhir pada rekaman presensi.
@@ -298,8 +295,7 @@ class AttendanceService
         $waCfg = $configService->starsender($tenantId);
 
         if ($waCfg['enabled'] && $waCfg['send_attendance_alert'] && $phone !== '') {
-            $starsender = $this->starsenderService ?? app(StarsenderService::class);
-            $starsender->sendText($phone, $message, $tenantId);
+            SendStarsenderWhatsappJob::dispatch($phone, $message, $tenantId);
 
             return;
         }

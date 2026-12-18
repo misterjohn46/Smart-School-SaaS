@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Central;
 
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
+use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -23,7 +26,7 @@ class TenantManagementController extends Controller
     {
         $search = $request->input('search');
 
-        $query = Tenant::with(['domains']);
+        $query = Tenant::with(['domains', 'activeSubscription.plan']);
 
         if (! empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -42,8 +45,11 @@ class TenantManagementController extends Controller
         $activeTrials = Tenant::whereNotNull('trial_ends_at')->where('trial_ends_at', '>', $now)->count();
         $expiredTrials = Tenant::whereNotNull('trial_ends_at')->where('trial_ends_at', '<=', $now)->count();
 
+        $plans = Plan::orderBy('price_monthly')->get();
+
         return Inertia::render('Central/Tenants/Index', [
             'tenants' => $tenants,
+            'plans' => $plans,
             'centralDomain' => config('tenancy.central_domains.0', 'localhost'),
             'vpsIp' => (string) (config('app.vps_ip') ?: request()->server('SERVER_ADDR') ?: '38.47.176.199'),
             'filters' => [
@@ -70,9 +76,16 @@ class TenantManagementController extends Controller
             'admin_email' => ['required', 'email', 'max:100'],
             'admin_phone' => ['nullable', 'string', 'max:30'],
             'trial_days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
+            'subscription_status' => ['nullable', Rule::in(['trial', 'active'])],
         ]);
 
         $trialDays = (int) ($validated['trial_days'] ?? 14);
+        $plan = ! empty($validated['plan_id'])
+            ? Plan::find($validated['plan_id'])
+            : Plan::where('is_active', true)->orderBy('price_monthly')->first();
+        $subscriptionStatus = $validated['subscription_status'] ?? 'trial';
+        $expiryAt = now()->addDays($trialDays)->endOfDay();
 
         $tenant = new Tenant([
             'school_name' => $validated['school_name'],
@@ -80,12 +93,25 @@ class TenantManagementController extends Controller
             'admin_name' => $validated['admin_name'],
             'admin_email' => $validated['admin_email'],
             'admin_phone' => $validated['admin_phone'] ?? null,
-            'trial_ends_at' => now()->addDays($trialDays),
+            'plan_id' => $plan?->id,
+            'trial_ends_at' => $expiryAt,
         ]);
 
         $centralDomain = config('tenancy.central_domains.0', 'localhost');
         $tenant->requestedDomain = strtolower($validated['subdomain']).'.'.$centralDomain;
         $tenant->save();
+
+        if ($plan) {
+            Subscription::create([
+                'tenant_id' => $tenant->getTenantKey(),
+                'plan_id' => $plan->id,
+                'status' => $subscriptionStatus,
+                'billing_cycle' => 'monthly',
+                'trial_ends_at' => $subscriptionStatus === 'trial' ? $expiryAt : null,
+                'starts_at' => now(),
+                'ends_at' => $expiryAt,
+            ]);
+        }
 
         $generatedPassword = $tenant->generatedAdminPassword ?? 'password';
 
@@ -112,9 +138,63 @@ class TenantManagementController extends Controller
             'admin_name' => ['required', 'string', 'max:100'],
             'admin_phone' => ['nullable', 'string', 'max:30'],
             'trial_ends_at' => ['nullable', 'date'],
+            'plan_id' => ['nullable', 'integer', 'exists:plans,id'],
+            'subscription_status' => ['nullable', Rule::in(['trial', 'active', 'past_due', 'cancelled', 'expired'])],
+            'ends_at' => ['nullable', 'date'],
         ]);
 
-        $tenant->update($validated);
+        $tenantUpdate = [
+            'school_name' => $validated['school_name'],
+            'admin_name' => $validated['admin_name'],
+            'admin_phone' => $validated['admin_phone'] ?? null,
+            'trial_ends_at' => ! empty($validated['trial_ends_at'])
+                ? Carbon::parse($validated['trial_ends_at'])->endOfDay()
+                : $tenant->trial_ends_at,
+        ];
+        if (! empty($validated['plan_id'])) {
+            $tenantUpdate['plan_id'] = (int) $validated['plan_id'];
+        }
+        $tenant->update($tenantUpdate);
+
+        $latestSub = Subscription::where('tenant_id', $tenant->getTenantKey())->latest('id')->first();
+        $resolvedPlanId = ! empty($validated['plan_id'])
+            ? (int) $validated['plan_id']
+            : ($latestSub?->plan_id ?? $tenant->plan_id ?? Plan::orderBy('price_monthly')->value('id'));
+
+        $touchesSubscription = array_key_exists('plan_id', $validated)
+            || array_key_exists('subscription_status', $validated)
+            || array_key_exists('ends_at', $validated);
+
+        if ($touchesSubscription && $resolvedPlanId) {
+            $status = $validated['subscription_status'] ?? $latestSub?->status ?? 'trial';
+            $endsAt = ! empty($validated['ends_at'])
+                ? Carbon::parse($validated['ends_at'])->endOfDay()
+                : ($status === 'trial' && ! empty($validated['trial_ends_at'])
+                    ? Carbon::parse($validated['trial_ends_at'])->endOfDay()
+                    : $latestSub?->ends_at);
+            $trialEndsAt = $status === 'trial'
+                ? (! empty($validated['trial_ends_at']) ? Carbon::parse($validated['trial_ends_at'])->endOfDay() : ($endsAt ?? $tenant->trial_ends_at))
+                : $latestSub?->trial_ends_at;
+
+            $payload = [
+                'plan_id' => $resolvedPlanId,
+                'status' => $status,
+                'billing_cycle' => $latestSub?->billing_cycle ?? 'monthly',
+                'trial_ends_at' => $trialEndsAt,
+                'starts_at' => $latestSub?->starts_at ?? now(),
+                'ends_at' => $endsAt,
+                'cancelled_at' => $status === 'cancelled' ? ($latestSub?->cancelled_at ?? now()) : null,
+            ];
+
+            if ($latestSub) {
+                $latestSub->update($payload);
+            } else {
+                Subscription::create([
+                    'tenant_id' => $tenant->getTenantKey(),
+                    ...$payload,
+                ]);
+            }
+        }
 
         return redirect()->route('central.tenants.index')->with('success', "Data sekolah {$tenant->school_name} berhasil diperbarui.");
     }

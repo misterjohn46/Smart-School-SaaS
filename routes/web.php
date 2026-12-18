@@ -29,6 +29,7 @@ use App\Http\Controllers\SchoolWebsiteController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentViolationController;
 use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TeachingJournalController;
 use App\Http\Controllers\TeachingPayrollController;
@@ -120,6 +121,7 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 | Controller sudah membatasi data ke pengguna yang login, jadi tidak perlu gate peran.
 */
 Route::middleware(['auth'])->group(function () {
+    Route::get('/langganan-berakhir', [SubscriptionController::class, 'expired'])->name('subscription.expired');
     Route::get('/portal/siswa', [PortalController::class, 'student'])->name('portal.student');
     Route::get('/portal/siswa/foto', [PortalController::class, 'studentPhoto'])
         ->middleware('role:siswa')->name('portal.student.photo');

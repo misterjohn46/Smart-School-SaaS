@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\RoleName;
+use App\Services\TenantSubscriptionService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -61,6 +62,27 @@ class HandleInertiaRequests extends Middleware
                 'created_credential' => fn () => $request->session()->get('created_credential'),
                 'reset_credential' => fn () => $request->session()->get('reset_credential'),
             ],
+            'tenantSubscription' => function () use ($user) {
+                if (! $user || ! (function_exists('tenancy') && tenancy()->initialized)) {
+                    return null;
+                }
+
+                $summary = app(TenantSubscriptionService::class)->summary();
+
+                return [
+                    'enforced' => $summary['enforced'],
+                    'active' => $summary['active'],
+                    'state' => $summary['state'],
+                    'reason' => $summary['reason'],
+                    'plan_name' => $summary['plan_name'],
+                    'expires_at' => $summary['expires_at']?->toIso8601String(),
+                    'days_remaining' => $summary['days_remaining'],
+                    'max_students' => $summary['max_students'],
+                    'max_teachers' => $summary['max_teachers'],
+                    'active_students' => $summary['active_students'],
+                    'active_teachers' => $summary['active_teachers'],
+                ];
+            },
             'ziggy' => fn () => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),

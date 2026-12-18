@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Jobs\SendStarsenderWhatsappJob;
 use App\Models\AcademicYear;
 use App\Models\AttendanceDevice;
 use App\Models\FeeCategory;
@@ -16,6 +17,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -175,6 +177,43 @@ class StarsenderAndMidtransIntegrationTest extends TestCase
                 && $request['messageType'] === 'text'
                 && $request['to'] === '6281234567890';
         });
+    }
+
+    public function test_rfid_tap_queues_starsender_whatsapp_job_without_blocking_request(): void
+    {
+        Queue::fake();
+        Http::fake();
+
+        SchoolIntegrationSetting::withoutTenancy()->updateOrCreate(
+            ['tenant_id' => $this->studentProfile->tenant_id],
+            [
+                'starsender_enabled' => true,
+                'starsender_api_key' => 'school-starsender-key',
+                'starsender_send_attendance_alert' => true,
+            ]
+        );
+
+        $this->studentProfile->update(['rfid_uid' => 'RFID-QUEUE-001']);
+
+        if (! AttendanceDevice::where('is_active', true)->exists()) {
+            AttendanceDevice::create([
+                'device_name' => 'Gerbang Queue Test',
+                'location' => 'Gerbang Timur',
+                'device_token_hash' => AttendanceDevice::hashToken('ESP32-GATE-MAIN-001'),
+                'is_active' => true,
+            ]);
+        }
+
+        $this->withHeaders(['X-Device-Token' => 'ESP32-GATE-MAIN-001'])
+            ->postJson('/api/v1/attendance/tap-rfid', ['rfid_uid' => 'RFID-QUEUE-001'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        Queue::assertPushed(SendStarsenderWhatsappJob::class, function (SendStarsenderWhatsappJob $job): bool {
+            return $job->phone === '081234567890'
+                && str_contains($job->message, 'NOTIFIKASI PRESENSI SEKOLAH');
+        });
+        Http::assertNothingSent();
     }
 
     public function test_parent_can_checkout_via_midtrans_snap_and_valid_webhook_settles_bill_idempotently(): void

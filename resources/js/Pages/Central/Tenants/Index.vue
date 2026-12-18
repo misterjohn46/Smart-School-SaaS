@@ -5,6 +5,10 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 
 const props = defineProps({
     tenants: Object,
+    plans: {
+        type: Array,
+        default: () => [],
+    },
     centralDomain: {
         type: String,
         default: 'localhost',
@@ -50,6 +54,8 @@ const createForm = useForm({
     admin_email: '',
     admin_phone: '',
     trial_days: 14,
+    plan_id: '',
+    subscription_status: 'trial',
 });
 
 const editForm = useForm({
@@ -57,6 +63,9 @@ const editForm = useForm({
     admin_name: '',
     admin_phone: '',
     trial_ends_at: '',
+    plan_id: '',
+    subscription_status: 'trial',
+    ends_at: '',
 });
 
 const domainForm = useForm({
@@ -118,6 +127,11 @@ const openEditModal = (tenant) => {
     editForm.admin_name = tenant.admin_name;
     editForm.admin_phone = tenant.admin_phone || '';
     editForm.trial_ends_at = tenant.trial_ends_at ? tenant.trial_ends_at.substring(0, 10) : '';
+    editForm.plan_id = tenant.active_subscription?.plan_id || tenant.plan_id || '';
+    editForm.subscription_status = tenant.active_subscription?.status || 'trial';
+    editForm.ends_at = tenant.active_subscription?.ends_at
+        ? tenant.active_subscription.ends_at.substring(0, 10)
+        : (tenant.trial_ends_at ? tenant.trial_ends_at.substring(0, 10) : '');
     showEditModal.value = true;
 };
 
@@ -182,6 +196,33 @@ const formatDate = (dateStr) => {
 const isTrialActive = (dateStr) => {
     if (!dateStr) return false;
     return new Date(dateStr) > new Date();
+};
+
+const subscriptionBadge = (tenant) => {
+    const sub = tenant.active_subscription;
+    if (sub) {
+        const expDate = sub.status === 'trial' ? (sub.trial_ends_at || sub.ends_at) : sub.ends_at;
+        const stillValid = sub.status === 'active'
+            ? (!expDate || isTrialActive(expDate))
+            : (sub.status === 'trial' && isTrialActive(expDate));
+        const label = sub.status === 'active' && stillValid
+            ? 'AKTIF'
+            : (sub.status === 'trial' && stillValid ? 'TRIAL' : sub.status.toUpperCase());
+
+        return {
+            planName: sub.plan?.name || 'Paket Kustom',
+            label,
+            valid: stillValid,
+            dateText: expDate ? formatDate(expDate) : 'Tanpa Batas',
+        };
+    }
+
+    return {
+        planName: tenant.plan_id ? `Plan #${tenant.plan_id}` : 'Belum Diset',
+        label: tenant.trial_ends_at ? (isTrialActive(tenant.trial_ends_at) ? 'TRIAL' : 'BERAKHIR') : 'BEBAS',
+        valid: !tenant.trial_ends_at || isTrialActive(tenant.trial_ends_at),
+        dateText: tenant.trial_ends_at ? formatDate(tenant.trial_ends_at) : '-',
+    };
 };
 </script>
 
@@ -291,7 +332,7 @@ const isTrialActive = (dateStr) => {
                                 <th class="py-3.5 px-4">Subdomain / URL</th>
                                 <th class="py-3.5 px-4">Penanggung Jawab</th>
                                 <th class="py-3.5 px-4">Kontak Admin</th>
-                                <th class="py-3.5 px-4">Masa Trial</th>
+                                <th class="py-3.5 px-4">Paket &amp; Langganan</th>
                                 <th class="py-3.5 px-4 text-center">Aksi Cepat</th>
                             </tr>
                         </thead>
@@ -331,16 +372,24 @@ const isTrialActive = (dateStr) => {
                                     <div class="text-[11px] text-slate-400 mt-0.5">{{ tenant.admin_phone || '-' }}</div>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <span
-                                        :class="[
-                                            'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider',
-                                            isTrialActive(tenant.trial_ends_at)
-                                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
-                                        ]"
-                                    >
-                                        {{ formatDate(tenant.trial_ends_at) }}
-                                    </span>
+                                    <div class="font-bold text-slate-800 dark:text-slate-100 text-[11px] mb-1">
+                                        {{ subscriptionBadge(tenant).planName }}
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span
+                                            :class="[
+                                                'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider',
+                                                subscriptionBadge(tenant).valid
+                                                    ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                    : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                                            ]"
+                                        >
+                                            {{ subscriptionBadge(tenant).label }}
+                                        </span>
+                                        <span class="text-[11px] text-slate-500 dark:text-slate-400">
+                                            s.d {{ subscriptionBadge(tenant).dateText }}
+                                        </span>
+                                    </div>
                                 </td>
                                 <td class="py-3.5 px-4 text-center">
                                     <div class="inline-flex items-center gap-1.5">
@@ -491,13 +540,37 @@ const isTrialActive = (dateStr) => {
                             <span v-if="createForm.errors.admin_email" class="text-rose-500 text-[11px] mt-0.5">{{ createForm.errors.admin_email }}</span>
                         </div>
                         <div>
-                            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Masa Trial (Hari)</label>
-                            <input
-                                v-model.number="createForm.trial_days"
-                                type="number"
-                                min="1"
-                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-indigo-500"
-                            />
+                            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Paket Langganan</label>
+                            <select
+                                v-model="createForm.plan_id"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
+                            >
+                                <option value="">Otomatis (Paket Awal Aktif)</option>
+                                <option v-for="plan in plans" :key="plan.id" :value="plan.id">
+                                    {{ plan.name }} ({{ plan.max_students }} siswa / {{ plan.max_teachers }} guru)
+                                </option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Awal</label>
+                                <select
+                                    v-model="createForm.subscription_status"
+                                    class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
+                                >
+                                    <option value="trial">Free Trial</option>
+                                    <option value="active">Aktif Berbayar</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Durasi (Hari)</label>
+                                <input
+                                    v-model.number="createForm.trial_days"
+                                    type="number"
+                                    min="1"
+                                    class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-indigo-500"
+                                />
+                            </div>
                         </div>
                     </div>
 
@@ -560,13 +633,50 @@ const isTrialActive = (dateStr) => {
                             class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
                         />
                     </div>
-                    <div>
-                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Batas Masa Berlaku Trial</label>
-                        <input
-                            v-model="editForm.trial_ends_at"
-                            type="date"
-                            class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
-                        />
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Paket Langganan</label>
+                            <select
+                                v-model="editForm.plan_id"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
+                            >
+                                <option value="">-- Pilih Paket --</option>
+                                <option v-for="plan in plans" :key="plan.id" :value="plan.id">
+                                    {{ plan.name }} ({{ plan.max_students }}/{{ plan.max_teachers }})
+                                </option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Langganan</label>
+                            <select
+                                v-model="editForm.subscription_status"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
+                            >
+                                <option value="trial">Trial</option>
+                                <option value="active">Aktif</option>
+                                <option value="past_due">Menunggak (Past Due)</option>
+                                <option value="expired">Berakhir (Expired)</option>
+                                <option value="cancelled">Dibatalkan</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Batas Masa Trial</label>
+                            <input
+                                v-model="editForm.trial_ends_at"
+                                type="date"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
+                            />
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Berlaku Paket s.d</label>
+                            <input
+                                v-model="editForm.ends_at"
+                                type="date"
+                                class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
+                            />
+                        </div>
                     </div>
 
                     <div class="pt-3 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-700">

@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Rules\TenantExists;
 use App\Rules\TenantUnique;
 use App\Services\SpreadsheetService;
+use App\Services\TenantSubscriptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -114,6 +115,8 @@ class StudentController extends Controller
             'address' => ['nullable', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'min:6'],
         ]);
+
+        app(TenantSubscriptionService::class)->assertCanAddStudents(1, errorKey: 'quota');
 
         $rawPassword = ! empty($validated['password']) ? $validated['password'] : 'siswa123';
 
@@ -274,6 +277,9 @@ class StudentController extends Controller
         $data = $request->validate([
             'file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
         ]);
+
+        app(TenantSubscriptionService::class)->assertCanAddStudents(1, errorKey: 'quota');
+
         $file = $data['file'];
         $extension = strtolower($file->getClientOriginalExtension()) === 'xlsx' ? 'xlsx' : 'csv';
         $path = $file->storeAs('student-imports', Str::uuid().'.'.$extension, 'secure');

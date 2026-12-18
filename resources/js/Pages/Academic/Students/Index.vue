@@ -286,6 +286,31 @@ const formatRupiah = (val) => {
                 </div>
             </div>
 
+            <!-- Quota Banner -->
+            <div
+                v-if="page.props.errors?.quota || form.errors?.quota"
+                class="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-4 text-rose-700 dark:text-rose-300 flex items-center justify-between shadow-sm"
+            >
+                <p class="text-sm font-bold">{{ page.props.errors?.quota || form.errors?.quota }}</p>
+            </div>
+
+            <div
+                v-if="page.props.tenantSubscription?.max_students"
+                class="rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                :class="page.props.tenantSubscription.active_students >= page.props.tenantSubscription.max_students
+                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    : 'bg-indigo-50/70 border-indigo-200 text-indigo-800'"
+            >
+                <div class="font-semibold">
+                    Kuota Siswa Aktif ({{ page.props.tenantSubscription.plan_name || 'Paket Aktif' }}):
+                    <span class="font-black">{{ page.props.tenantSubscription.active_students }} / {{ page.props.tenantSubscription.max_students }}</span>
+                    <span v-if="page.props.tenantSubscription.active_students >= page.props.tenantSubscription.max_students" class="ml-1.5 font-bold text-rose-700">
+                        (Kuota penuh — luluskan alumni atau upgrade paket)
+                    </span>
+                </div>
+                <span class="text-[11px] opacity-80">Alumni / lulus otomatis tidak mengurangi kuota aktif</span>
+            </div>
+
             <!-- Flash Success Alert -->
             <div
                 v-if="page.props.flash?.status"

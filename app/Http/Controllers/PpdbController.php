@@ -14,6 +14,7 @@ use App\Models\StudentProfile;
 use App\Models\StudentWallet;
 use App\Models\User;
 use App\Rules\TenantExists;
+use App\Services\TenantSubscriptionService;
 use App\Services\WebpImage;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -523,6 +524,8 @@ class PpdbController extends Controller
             'password' => ['nullable', 'string', 'min:6'],
         ]);
 
+        app(TenantSubscriptionService::class)->assertCanAddStudents(1, errorKey: 'classroom_id');
+
         $classroom = Classroom::findOrFail($validated['classroom_id']);
         $rawPassword = $validated['password'] ?: 'siswa123';
 
@@ -646,6 +649,8 @@ class PpdbController extends Controller
         if ($registrations->isEmpty()) {
             return back()->withErrors(['error' => 'Tidak ada calon siswa berstatus DITERIMA yang dapat dikonversi.']);
         }
+
+        app(TenantSubscriptionService::class)->assertCanAddStudents($registrations->count(), errorKey: 'error');
 
         $enrolledCount = 0;
         foreach ($registrations as $reg) {

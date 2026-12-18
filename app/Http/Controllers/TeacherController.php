@@ -8,6 +8,7 @@ use App\Models\TeacherProfile;
 use App\Models\User;
 use App\Rules\TenantUnique;
 use App\Services\SpreadsheetService;
+use App\Services\TenantSubscriptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +79,8 @@ class TeacherController extends Controller
             'address' => ['nullable', 'string', 'max:255'],
             'password' => ['nullable', 'string', 'min:6'],
         ]);
+
+        app(TenantSubscriptionService::class)->assertCanAddTeachers(1, errorKey: 'quota');
 
         $rawPassword = ! empty($validated['password']) ? $validated['password'] : 'guru123';
 
@@ -221,6 +224,9 @@ class TeacherController extends Controller
             'file' => ['required', 'file', 'mimes:csv,txt,xlsx', 'max:5120'],
         ]);
 
+        $subscriptionService = app(TenantSubscriptionService::class);
+        $subscriptionService->assertCanAddTeachers(1, errorKey: 'quota');
+
         try {
             $rows = $spreadsheet->parseRows($request->file('file'));
         } catch (Throwable $e) {
@@ -267,6 +273,13 @@ class TeacherController extends Controller
             if ($nip !== '' && TeacherProfile::where('nip', $nip)->exists()) {
                 $skipped++;
                 $errors[] = "Baris {$lineNo}: NIP '{$nip}' sudah terdaftar di sekolah ini.";
+
+                continue;
+            }
+
+            if ($subscriptionService->remainingTeacherQuota() === 0) {
+                $skipped++;
+                $errors[] = "Baris {$lineNo}: kuota guru/PTK paket langganan sekolah sudah penuh.";
 
                 continue;
             }

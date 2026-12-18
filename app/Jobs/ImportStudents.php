@@ -8,8 +8,10 @@ use App\Models\Classroom;
 use App\Models\StudentImport;
 use App\Models\StudentProfile;
 use App\Models\StudentWallet;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Services\SpreadsheetService;
+use App\Services\TenantSubscriptionService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Queue\Queueable;
@@ -184,6 +186,11 @@ class ImportStudents implements ShouldQueue
 
         if (StudentProfile::where('nisn', $nisn)->exists()) {
             return "Baris {$lineNo}: NISN '{$nisn}' sudah terdaftar di sekolah ini.";
+        }
+
+        $tenantModel = $this->tenantId !== null ? Tenant::find($this->tenantId) : null;
+        if (app(TenantSubscriptionService::class)->remainingStudentQuota($tenantModel) === 0) {
+            return "Baris {$lineNo}: kuota siswa aktif paket langganan sekolah sudah penuh.";
         }
 
         $rawPassword = trim((string) ($row['password'] ?? ''));
