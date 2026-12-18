@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicReportController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceRecapController;
 use App\Http\Controllers\AttendanceSettingController;
 use App\Http\Controllers\BukuIndukController;
 use App\Http\Controllers\CanteenController;
@@ -290,6 +291,7 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
     Route::post('/attendance/geofences/{id}/toggle', [AttendanceSettingController::class, 'toggleStatus'])->name('attendance.geofences.toggle');
     Route::delete('/attendance/geofences/{id}', [AttendanceSettingController::class, 'destroy'])->name('attendance.geofences.destroy');
     Route::post('/attendance/settings/working-hours', [AttendanceSettingController::class, 'updateWorkingHours'])->name('attendance.settings.hours');
+    Route::post('/attendance/recap/teacher', [AttendanceRecapController::class, 'storeTeacherAttendance'])->name('attendance.recap.teacher.store');
 });
 
 /*
@@ -325,6 +327,11 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::get('/attendance/classroom', [ClassroomAttendanceController::class, 'index'])->name('attendance.classroom.index');
     Route::get('/attendance/classroom/export', [ClassroomAttendanceController::class, 'export'])->name('attendance.classroom.export');
     Route::post('/attendance/classroom', [ClassroomAttendanceController::class, 'store'])->name('attendance.classroom.store');
+
+    // Rekap & Cetak Matriks Presensi Bulanan (Tanggal 1-31) Siswa & Guru
+    Route::get('/attendance/recap', [AttendanceRecapController::class, 'index'])->name('attendance.recap.index');
+    Route::get('/attendance/recap/export-csv', [AttendanceRecapController::class, 'exportCsv'])->name('attendance.recap.export-csv');
+    Route::get('/attendance/recap/export-pdf', [AttendanceRecapController::class, 'exportPdf'])->name('attendance.recap.export-pdf');
 
     // CBT Ujian Online & Bank Soal
     Route::get('/academic/cbt', [CbtController::class, 'index'])->name('academic.cbt.index');
