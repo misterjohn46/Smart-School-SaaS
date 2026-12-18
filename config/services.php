@@ -47,4 +47,10 @@ return [
         'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
     ],
 
+    'saas_billing' => [
+        'bank_name' => env('SAAS_BANK_NAME', 'Bank BCA / Transfer Platform'),
+        'account_number' => env('SAAS_BANK_ACCOUNT', 'Hubungi Admin Platform'),
+        'account_name' => env('SAAS_BANK_HOLDER', 'PT Smart School SaaS'),
+    ],
+
 ];

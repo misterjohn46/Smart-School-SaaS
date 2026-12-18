@@ -15,6 +15,7 @@ final class WebpImage
     public static function storeUpload(UploadedFile $file, string $directory, string $disk, string $field, bool $allowPdf = false): string
     {
         if ($allowPdf && $file->getMimeType() === 'application/pdf') {
+            app(TenantSubscriptionService::class)->assertCanStoreBytes((int) ($file->getSize() ?: 0), $field);
             $path = $file->store($directory, $disk);
             if ($path === false) {
                 throw new RuntimeException('Dokumen gagal disimpan.');
@@ -34,6 +35,7 @@ final class WebpImage
     public static function store(string $binary, string $directory, string $disk, string $field): string
     {
         $image = self::encode($binary, $field);
+        app(TenantSubscriptionService::class)->assertCanStoreBytes(strlen($image), $field);
         $path = $directory.'/'.Str::uuid().'.webp';
         if (! Storage::disk($disk)->put($path, $image)) {
             throw new RuntimeException('Gambar gagal disimpan.');

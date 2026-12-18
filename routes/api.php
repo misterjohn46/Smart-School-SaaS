@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\IotAttendanceController;
 use App\Http\Controllers\Api\V1\MidtransWebhookController;
+use App\Http\Controllers\SubscriptionController;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,11 @@ Route::prefix('v1')->group(function () {
     Route::post('/webhooks/midtrans', MidtransWebhookController::class)
         ->middleware('throttle:midtrans-webhook')
         ->name('api.webhooks.midtrans');
+
+    // Webhook notifikasi pembayaran tagihan langganan SaaS sekolah (Midtrans platform)
+    Route::post('/webhooks/saas-midtrans', [SubscriptionController::class, 'midtransWebhook'])
+        ->middleware('throttle:midtrans-webhook')
+        ->name('api.webhooks.saas-midtrans');
 
     // Protected routes (perlu login + email terverifikasi).
     // Tautan verifikasi dikirim lewat email saat registrasi dan dibuka di browser;

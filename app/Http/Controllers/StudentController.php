@@ -281,6 +281,7 @@ class StudentController extends Controller
         app(TenantSubscriptionService::class)->assertCanAddStudents(1, errorKey: 'quota');
 
         $file = $data['file'];
+        app(TenantSubscriptionService::class)->assertCanStoreBytes((int) ($file->getSize() ?: 0), 'file');
         $extension = strtolower($file->getClientOriginalExtension()) === 'xlsx' ? 'xlsx' : 'csv';
         $path = $file->storeAs('student-imports', Str::uuid().'.'.$extension, 'secure');
         if ($path === false) {

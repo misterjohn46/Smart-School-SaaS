@@ -19,6 +19,7 @@ class Invoice extends Model
 
     protected $casts = [
         'amount' => 'integer',
+        'due_date' => 'datetime',
         'paid_at' => 'datetime',
     ];
 

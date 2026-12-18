@@ -25,6 +25,8 @@ class Subscription extends Model
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'last_reminder_sent_at' => 'datetime',
+            'last_reminder_days' => 'integer',
         ];
     }
 

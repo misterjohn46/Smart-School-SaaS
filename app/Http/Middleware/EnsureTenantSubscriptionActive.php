@@ -30,7 +30,7 @@ class EnsureTenantSubscriptionActive
             return $next($request);
         }
 
-        if ($request->routeIs('logout', 'login', 'subscription.expired', 'central.*')) {
+        if ($request->routeIs('logout', 'login', 'subscription.*', 'central.*')) {
             return $next($request);
         }
 

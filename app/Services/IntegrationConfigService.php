@@ -31,7 +31,9 @@ class IntegrationConfigService
                 ->first();
         }
 
-        return SchoolIntegrationSetting::first();
+        return SchoolIntegrationSetting::withoutTenancy()
+            ->whereNull('tenant_id')
+            ->first();
     }
 
     /**

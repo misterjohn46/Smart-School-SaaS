@@ -1,9 +1,16 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 
 defineProps({
     school: Object,
     subscription: Object,
+});
+
+const page = usePage();
+const canManageBilling = computed(() => {
+    const roles = page.props.auth?.user?.roles || [];
+    return roles.some((role) => ['admin', 'kepala_sekolah', 'operator'].includes(role));
 });
 </script>
 
@@ -55,16 +62,25 @@ defineProps({
                 Silakan hubungi Administrator Platform SaaS untuk memperpanjang masa aktif atau mengaktifkan paket berlangganan agar seluruh guru, siswa, dan orang tua dapat kembali mengakses portal.
             </p>
 
-            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <span class="text-[11px] text-slate-400">Data sekolah tetap aman tersimpan.</span>
-                <Link
-                    :href="route('logout')"
-                    method="post"
-                    as="button"
-                    class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
-                >
-                    Keluar dari Akun
-                </Link>
+                <div class="flex items-center gap-2">
+                    <Link
+                        v-if="canManageBilling"
+                        :href="route('subscription.index')"
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition"
+                    >
+                        Perpanjang Paket
+                    </Link>
+                    <Link
+                        :href="route('logout')"
+                        method="post"
+                        as="button"
+                        class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+                    >
+                        Keluar dari Akun
+                    </Link>
+                </div>
             </div>
         </div>
     </div>

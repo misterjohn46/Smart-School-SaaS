@@ -10,6 +10,7 @@ use App\Models\SchoolMeeting;
 use App\Models\StudentProfile;
 use App\Models\User;
 use App\Rules\TenantExists;
+use App\Services\TenantSubscriptionService;
 use App\Services\WebpImage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -425,6 +426,7 @@ class MeetingController extends Controller
         ]);
 
         $file = $request->file('file');
+        app(TenantSubscriptionService::class)->assertCanStoreBytes((int) ($file->getSize() ?: 0), 'file');
         $path = $file->store('meetings/attachments/'.$meeting->id, 'local');
 
         $attachments = $meeting->attachments ?? [];

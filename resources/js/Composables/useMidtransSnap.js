@@ -47,11 +47,11 @@ export function useMidtransSnap() {
     const isPayingOnline = ref(false);
     const paymentFeedback = ref({ type: '', text: '' });
 
-    const payBillOnline = async ({ studentProfileId, billId, amount, midtransConfig }) => {
+    const startSnapSession = async ({ endpoint, body = {}, midtransConfig }) => {
         if (!midtransConfig?.enabled || !midtransConfig?.client_key) {
             paymentFeedback.value = {
                 type: 'error',
-                text: 'Pembayaran online Midtrans belum diaktifkan oleh admin sekolah.',
+                text: 'Pembayaran online Midtrans belum diaktifkan.',
             };
             return;
         }
@@ -77,15 +77,11 @@ export function useMidtransSnap() {
                 headers['X-XSRF-TOKEN'] = decodeURIComponent(xsrfCookie);
             }
 
-            const response = await fetch(route('finance.midtrans.checkout'), {
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers,
-                body: JSON.stringify({
-                    student_profile_id: studentProfileId,
-                    bill_id: billId,
-                    amount: amount || undefined,
-                }),
+                body: JSON.stringify(body),
             });
 
             const data = await response.json();
@@ -137,9 +133,21 @@ export function useMidtransSnap() {
         }
     };
 
+    const payBillOnline = ({ studentProfileId, billId, amount, midtransConfig }) =>
+        startSnapSession({
+            endpoint: route('finance.midtrans.checkout'),
+            body: {
+                student_profile_id: studentProfileId,
+                bill_id: billId,
+                amount: amount || undefined,
+            },
+            midtransConfig,
+        });
+
     return {
         isPayingOnline,
         paymentFeedback,
         payBillOnline,
+        startSnapSession,
     };
 }

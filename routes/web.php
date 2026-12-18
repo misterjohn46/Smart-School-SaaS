@@ -7,6 +7,7 @@ use App\Http\Controllers\AttendanceSettingController;
 use App\Http\Controllers\BukuIndukController;
 use App\Http\Controllers\CanteenController;
 use App\Http\Controllers\CbtController;
+use App\Http\Controllers\Central\InvoiceManagementController;
 use App\Http\Controllers\Central\PlanManagementController;
 use App\Http\Controllers\Central\SchoolRegistrationController;
 use App\Http\Controllers\Central\TenantManagementController;
@@ -191,6 +192,15 @@ Route::middleware(['auth'])->group(function () {
 | Master data akademik - Admin TU, Kepala Sekolah, Operator.
 */
 Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
+    // Langganan & Tagihan Sekolah (Self-Service Perpanjangan / Upgrade Paket)
+    Route::get('/langganan', [SubscriptionController::class, 'index'])->name('subscription.index');
+    Route::post('/langganan/invoices', [SubscriptionController::class, 'createInvoice'])->name('subscription.invoices.store');
+    Route::post('/langganan/invoices/{id}/upload-proof', [SubscriptionController::class, 'uploadProof'])->name('subscription.invoices.upload-proof');
+    Route::get('/langganan/invoices/{id}/proof', [SubscriptionController::class, 'proof'])->name('subscription.invoices.proof');
+    Route::post('/langganan/invoices/{id}/midtrans', [SubscriptionController::class, 'midtransCheckout'])
+        ->middleware('throttle:12,1')
+        ->name('subscription.invoices.midtrans');
+
     // Master Data Siswa & Rombel
     Route::get('/academic/students', [StudentController::class, 'index'])->name('academic.students.index');
     Route::get('/academic/students/template', [StudentController::class, 'downloadTemplate'])->name('academic.students.template');
@@ -500,6 +510,12 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('central')->name('centra
     Route::post('/plans', [PlanManagementController::class, 'store'])->name('plans.store');
     Route::put('/plans/{id}', [PlanManagementController::class, 'update'])->name('plans.update');
     Route::delete('/plans/{id}', [PlanManagementController::class, 'destroy'])->name('plans.destroy');
+
+    Route::get('/invoices', [InvoiceManagementController::class, 'index'])->name('invoices.index');
+    Route::post('/invoices', [InvoiceManagementController::class, 'store'])->name('invoices.store');
+    Route::post('/invoices/{id}/mark-paid', [InvoiceManagementController::class, 'markPaid'])->name('invoices.mark-paid');
+    Route::post('/invoices/{id}/reject', [InvoiceManagementController::class, 'reject'])->name('invoices.reject');
+    Route::get('/invoices/{id}/proof', [InvoiceManagementController::class, 'proof'])->name('invoices.proof');
 });
 
 require __DIR__.'/auth.php';
