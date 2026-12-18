@@ -20,12 +20,16 @@ final class TenantExists
 {
     public static function make(string $table, string $column = 'id'): Exists
     {
-        $tenantKey = tenancy()->initialized ? tenant()->getTenantKey() : null;
+        $tenantKey = tenancy()->initialized
+            ? tenant()->getTenantKey()
+            : auth()->user()?->tenant_id;
+
+        if ($tenantKey === null) {
+            return Rule::exists($table, $column);
+        }
 
         return Rule::exists($table, $column)->where(
-            static fn (Builder $query): Builder => $tenantKey === null
-                ? $query->whereNull('tenant_id')
-                : $query->where('tenant_id', $tenantKey)
+            static fn (Builder $query): Builder => $query->where('tenant_id', $tenantKey)
         );
     }
 }

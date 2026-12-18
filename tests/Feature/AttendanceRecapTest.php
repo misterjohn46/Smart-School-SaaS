@@ -314,4 +314,24 @@ class AttendanceRecapTest extends TestCase
         $this->assertStringContainsString('attachment;', (string) $pdfResponse->headers->get('content-disposition'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfResponse->getContent());
     }
+
+    public function test_central_domain_user_can_export_pdf_for_adopted_classroom(): void
+    {
+        $centralDomain = (string) config('tenancy.central_domains.0', 'localhost');
+        $superAdmin = User::create([
+            'name' => 'Super Admin Central',
+            'email' => 'super.recap@platform.test',
+            'password' => bcrypt('password'),
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+        $superAdmin->assignRole('admin');
+
+        $pdfResponse = $this->actingAs($superAdmin)
+            ->get("http://{$centralDomain}/attendance/recap/export-pdf?type=students&month=2026-12&classroom_id={$this->classroomA->id}")
+            ->assertOk();
+
+        $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', (string) $pdfResponse->getContent());
+    }
 }
