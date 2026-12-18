@@ -136,7 +136,13 @@ class AttendanceRecapController extends Controller
             'printedAt' => Carbon::now()->locale('id')->translatedFormat('d F Y'),
         ])->setPaper('a4', 'landscape');
 
-        return $pdf->stream("Rekap_Presensi_{$scopeSlug}_{$matrix['month']}.pdf");
+        $filename = "Rekap_Presensi_{$scopeSlug}_{$matrix['month']}.pdf";
+
+        if ($request->boolean('preview')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
     }
 
     public function storeTeacherAttendance(Request $request): RedirectResponse

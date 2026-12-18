@@ -132,10 +132,9 @@ const submitTeacherMark = () => {
                     </a>
                     <a
                         :href="pdfUrl"
-                        target="_blank"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
                     >
-                        Cetak PDF (1 Lembar)
+                        Unduh / Cetak PDF (1 Lembar)
                     </a>
                 </div>
             </header>

@@ -273,6 +273,7 @@ class AttendanceRecapTest extends TestCase
             ->assertOk();
 
         $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
+        $this->assertStringContainsString('attachment;', (string) $pdfResponse->headers->get('content-disposition'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfResponse->getContent());
     }
 
@@ -310,6 +311,7 @@ class AttendanceRecapTest extends TestCase
             ->assertOk();
 
         $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
+        $this->assertStringContainsString('attachment;', (string) $pdfResponse->headers->get('content-disposition'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfResponse->getContent());
     }
 }
