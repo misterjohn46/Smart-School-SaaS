@@ -13,7 +13,103 @@ const searchQuery = ref('');
 const autoRefresh = ref(true);
 const isRefreshing = ref(false);
 const actionLoadingId = ref(null);
+const pdfLoading = ref('');
 const feedback = ref({ type: '', text: '' });
+
+const showBapModal = ref(false);
+const bapSaving = ref(false);
+const bapForm = ref({
+    exam_room: '',
+    exam_session: '',
+    proctor_name: '',
+    proctor_nip: '',
+    supervisor_name: '',
+    bap_notes: '',
+});
+
+const openBapModal = () => {
+    const bap = state.value?.exam?.bap || {};
+    bapForm.value = {
+        exam_room: bap.exam_room || '',
+        exam_session: bap.exam_session || '',
+        proctor_name: bap.proctor_name || '',
+        proctor_nip: bap.proctor_nip || '',
+        supervisor_name: bap.supervisor_name || '',
+        bap_notes: bap.bap_notes || '',
+    };
+    showBapModal.value = true;
+};
+
+const saveBap = async () => {
+    if (!state.value?.exam?.hashid || bapSaving.value) return;
+    bapSaving.value = true;
+    feedback.value = { type: '', text: '' };
+    try {
+        const url = toSameOriginPath(route('academic.cbt.exams.bap.save', state.value.exam.hashid));
+        const response = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(bapForm.value),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(data?.message || 'Gagal menyimpan data BAP.');
+        }
+        if (data?.bap) {
+            state.value.exam.bap = data.bap;
+        }
+        feedback.value = { type: 'success', text: data?.message || 'Data BAP & Daftar Hadir tersimpan.' };
+        showBapModal.value = false;
+    } catch (err) {
+        feedback.value = { type: 'error', text: err?.message || 'Terjadi kesalahan saat menyimpan BAP.' };
+    } finally {
+        bapSaving.value = false;
+    }
+};
+
+const downloadExamPdf = async (routeName, fallbackFilename, key) => {
+    if (!state.value?.exam?.hashid || pdfLoading.value) return;
+    pdfLoading.value = key;
+    feedback.value = { type: '', text: '' };
+    try {
+        const url = toSameOriginPath(route(routeName, state.value.exam.hashid));
+        const response = await fetch(url, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json, application/pdf',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+        const contentType = response.headers.get('content-type') || '';
+        if (!response.ok || !contentType.includes('pdf')) {
+            const errJson = await response.json().catch(() => ({}));
+            throw new Error(errJson?.message || 'Gagal membuat berkas PDF.');
+        }
+        const blob = await response.blob();
+        const disposition = response.headers.get('content-disposition') || '';
+        const match = disposition.match(/filename="?([^"]+)"?/i);
+        const filename = match?.[1] || fallbackFilename;
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (err) {
+        feedback.value = { type: 'error', text: err?.message || 'Terjadi kesalahan saat mengunduh PDF.' };
+    } finally {
+        pdfLoading.value = '';
+    }
+};
 
 let pollTimer = null;
 
@@ -230,6 +326,29 @@ onBeforeUnmount(() => {
                 <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
+                        @click="openBapModal"
+                        class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition"
+                    >
+                        Isi BAP
+                    </button>
+                    <button
+                        type="button"
+                        @click="downloadExamPdf('academic.cbt.exams.attendance-pdf', 'Daftar_Hadir_CBT.pdf', 'attendance')"
+                        :disabled="pdfLoading !== ''"
+                        class="px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-60 text-indigo-700 text-xs font-bold transition"
+                    >
+                        {{ pdfLoading === 'attendance' ? 'Menyiapkan...' : 'Daftar Hadir PDF' }}
+                    </button>
+                    <button
+                        type="button"
+                        @click="downloadExamPdf('academic.cbt.exams.bap-pdf', 'BAP_CBT.pdf', 'bap')"
+                        :disabled="pdfLoading !== ''"
+                        class="px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-emerald-700 text-xs font-bold transition"
+                    >
+                        {{ pdfLoading === 'bap' ? 'Menyiapkan...' : 'BAP PDF' }}
+                    </button>
+                    <button
+                        type="button"
                         @click="toggleAutoRefresh"
                         :class="[
                             'px-3 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition',
@@ -369,6 +488,20 @@ onBeforeUnmount(() => {
                                         <div v-else-if="p.submitted_at" class="text-[10px] text-slate-400 mt-1">
                                             Submit: {{ p.submitted_at }}
                                         </div>
+                                        <div v-if="p.submission_id" class="mt-1">
+                                            <span
+                                                v-if="p.has_signature"
+                                                class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                            >
+                                                TTD Digital {{ p.attendance_signed_at || '' }}
+                                            </span>
+                                            <span
+                                                v-else
+                                                class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200"
+                                            >
+                                                TTD Basah
+                                            </span>
+                                        </div>
                                     </td>
                                     <td class="py-3.5 px-4">
                                         <div class="flex items-center justify-between text-[11px] mb-1">
@@ -448,6 +581,116 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
             </main>
+        </div>
+
+        <!-- Modal Pengisian BAP & Info Ruang Ujian -->
+        <div
+            v-if="showBapModal"
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+            @click.self="showBapModal = false"
+        >
+            <div class="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Data BAP &amp; Daftar Hadir CBT</h3>
+                        <p class="text-[11px] text-slate-500">Digunakan pada kop dan lembar tanda tangan PDF Daftar Hadir &amp; BAP.</p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="showBapModal = false"
+                        class="text-slate-400 hover:text-slate-600 text-lg leading-none px-1"
+                    >
+                        &times;
+                    </button>
+                </div>
+
+                <form @submit.prevent="saveBap" class="space-y-3 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Ruang Ujian</label>
+                            <input
+                                v-model="bapForm.exam_room"
+                                type="text"
+                                maxlength="100"
+                                placeholder="Misal: Lab Komputer 1"
+                                class="w-full rounded-xl border-slate-200 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Sesi</label>
+                            <input
+                                v-model="bapForm.exam_session"
+                                type="text"
+                                maxlength="60"
+                                placeholder="Misal: Sesi 1 (07.30 - 09.00)"
+                                class="w-full rounded-xl border-slate-200 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">Nama Pengawas Ruang</label>
+                            <input
+                                v-model="bapForm.proctor_name"
+                                type="text"
+                                maxlength="150"
+                                placeholder="Nama lengkap pengawas"
+                                class="w-full rounded-xl border-slate-200 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 mb-1">NIP / NUPTK Pengawas</label>
+                            <input
+                                v-model="bapForm.proctor_nip"
+                                type="text"
+                                maxlength="60"
+                                placeholder="Opsional"
+                                class="w-full rounded-xl border-slate-200 text-xs"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Proktor / Penanggung Jawab</label>
+                        <input
+                            v-model="bapForm.supervisor_name"
+                            type="text"
+                            maxlength="150"
+                            placeholder="Nama proktor atau ketua panitia ujian"
+                            class="w-full rounded-xl border-slate-200 text-xs"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Catatan Kejadian Selama Ujian</label>
+                        <textarea
+                            v-model="bapForm.bap_notes"
+                            rows="3"
+                            maxlength="5000"
+                            placeholder="Contoh: Jaringan sempat terputus 5 menit pada pukul 08.15, siswa telah melanjutkan ujian dengan lancar."
+                            class="w-full rounded-xl border-slate-200 text-xs"
+                        ></textarea>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                            type="button"
+                            @click="showBapModal = false"
+                            class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="bapSaving"
+                            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold"
+                        >
+                            {{ bapSaving ? 'Menyimpan...' : 'Simpan Data BAP' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </template>

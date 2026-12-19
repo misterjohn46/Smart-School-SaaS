@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\AcademicYear;
 use App\Models\CbtBank;
 use App\Models\CbtExam;
@@ -16,10 +17,13 @@ use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Rules\TenantExists;
 use App\Services\CbtDocxImporterService;
+use App\Services\WebpImage;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -29,6 +33,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CbtController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Tampilkan halaman utama CBT (Ujian Online, Bank Soal, Hasil & Simulator)
      */
@@ -575,28 +581,42 @@ class CbtController extends Controller
             return back()->withErrors(['token' => 'Token ujian tidak cocok atau telah kedaluwarsa.']);
         }
 
+        $signatureRaw = $request->input('signature');
+        $signatureDataUrl = null;
+        if (is_string($signatureRaw) && trim($signatureRaw) !== '') {
+            $signatureDataUrl = WebpImage::dataUrl(trim($signatureRaw), 'signature');
+        }
+
+        $now = Carbon::now();
         $submission = CbtSubmission::firstOrCreate([
             'cbt_exam_id' => $exam->id,
             'student_profile_id' => $student->id,
         ], [
-            'started_at' => Carbon::now(),
-            'last_seen_at' => Carbon::now(),
+            'started_at' => $now,
+            'last_seen_at' => $now,
             'is_focused' => true,
             'status' => 'in_progress',
             'answers' => [],
             'doubtful_answers' => [],
             'violations_count' => 0,
             'total_score' => 0,
+            'attendance_signature' => $signatureDataUrl,
+            'attendance_signed_at' => $signatureDataUrl !== null ? $now : null,
         ]);
 
         if (in_array($submission->status, ['submitted', 'graded'])) {
             return redirect()->route('portal.cbt.result', $exam->id);
         }
 
-        $submission->update([
-            'last_seen_at' => Carbon::now(),
+        $updates = [
+            'last_seen_at' => $now,
             'is_focused' => true,
-        ]);
+        ];
+        if ($signatureDataUrl !== null && ! $submission->attendance_signature) {
+            $updates['attendance_signature'] = $signatureDataUrl;
+            $updates['attendance_signed_at'] = $now;
+        }
+        $submission->update($updates);
 
         return redirect()->route('portal.cbt.arena', $exam->id);
     }
@@ -929,6 +949,120 @@ class CbtController extends Controller
         return back()->with('status', 'Catatan pelanggaran siswa berhasil direset.');
     }
 
+    /**
+     * Simpan metadata Berita Acara Pelaksanaan (BAP) & Daftar Hadir CBT.
+     */
+    public function saveExamBap(Request $request, string|int $id): JsonResponse|RedirectResponse
+    {
+        $exam = $this->resolveExam($id)->load(['bank.subject', 'classroom']);
+        $this->authorizeExamMonitor($request, $exam);
+
+        $validated = $request->validate([
+            'exam_room' => ['nullable', 'string', 'max:100'],
+            'exam_session' => ['nullable', 'string', 'max:60'],
+            'proctor_name' => ['nullable', 'string', 'max:150'],
+            'proctor_nip' => ['nullable', 'string', 'max:60'],
+            'supervisor_name' => ['nullable', 'string', 'max:150'],
+            'bap_notes' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        $exam->update([
+            'exam_room' => $validated['exam_room'] ?? null,
+            'exam_session' => $validated['exam_session'] ?? null,
+            'proctor_name' => $validated['proctor_name'] ?? null,
+            'proctor_nip' => $validated['proctor_nip'] ?? null,
+            'supervisor_name' => $validated['supervisor_name'] ?? null,
+            'bap_notes' => $validated['bap_notes'] ?? null,
+            'bap_updated_at' => Carbon::now(),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'saved',
+                'message' => 'Data Berita Acara & Daftar Hadir CBT berhasil disimpan.',
+                'bap' => [
+                    'exam_room' => $exam->exam_room,
+                    'exam_session' => $exam->exam_session,
+                    'proctor_name' => $exam->proctor_name,
+                    'proctor_nip' => $exam->proctor_nip,
+                    'supervisor_name' => $exam->supervisor_name,
+                    'bap_notes' => $exam->bap_notes,
+                    'bap_updated_at' => $exam->bap_updated_at?->format('d/m/Y H:i'),
+                ],
+            ]);
+        }
+
+        return back()->with('status', 'Data Berita Acara & Daftar Hadir CBT berhasil disimpan.');
+    }
+
+    /**
+     * Cetak / Unduh Daftar Hadir Peserta CBT (PDF A4 Portrait, Hybrid TTD Digital / Basah).
+     */
+    public function exportAttendancePdf(Request $request, string|int $id): HttpResponse
+    {
+        $exam = $this->resolveExam($id)->load(['bank.subject', 'classroom']);
+        $this->authorizeExamMonitor($request, $exam);
+
+        $data = $this->buildBapPdfContext($exam, $request);
+        $pdf = Pdf::loadView('pdf.cbt-attendance', $data)->setPaper('a4', 'portrait');
+        $filename = 'Daftar_Hadir_CBT_'.Str::slug($exam->title).'.pdf';
+
+        return $request->boolean('preview') ? $pdf->stream($filename) : $pdf->download($filename);
+    }
+
+    /**
+     * Cetak / Unduh Berita Acara Pelaksanaan (BAP) CBT (PDF A4 Portrait).
+     */
+    public function exportBapPdf(Request $request, string|int $id): HttpResponse
+    {
+        $exam = $this->resolveExam($id)->load(['bank.subject', 'classroom']);
+        $this->authorizeExamMonitor($request, $exam);
+
+        $data = $this->buildBapPdfContext($exam, $request);
+        $pdf = Pdf::loadView('pdf.cbt-bap', $data)->setPaper('a4', 'portrait');
+        $filename = 'BAP_CBT_'.Str::slug($exam->title).'.pdf';
+
+        return $request->boolean('preview') ? $pdf->stream($filename) : $pdf->download($filename);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function buildBapPdfContext(CbtExam $exam, Request $request): array
+    {
+        $schoolInfo = $this->resolveSchoolIdentity($request->user());
+        $payload = $this->buildMonitorPayload($exam);
+
+        $signatures = CbtSubmission::where('cbt_exam_id', $exam->id)
+            ->whereNotNull('attendance_signature')
+            ->pluck('attendance_signature', 'student_profile_id');
+
+        $participants = array_map(function (array $row) use ($signatures): array {
+            $rawSig = $signatures->get($row['student_profile_id']);
+            $row['attendance_signature'] = is_string($rawSig) && str_starts_with($rawSig, 'data:image/')
+                ? $rawSig
+                : null;
+
+            return $row;
+        }, $payload['participants']);
+
+        $presentCount = count(array_filter($participants, fn (array $p): bool => $p['monitor_state'] !== 'not_started'));
+        $absentParticipants = array_values(array_filter($participants, fn (array $p): bool => $p['monitor_state'] === 'not_started'));
+        $examDate = $exam->start_time ? Carbon::parse($exam->start_time) : Carbon::now();
+
+        return [
+            'exam' => $exam,
+            'schoolInfo' => $schoolInfo,
+            'examDate' => $examDate,
+            'summary' => $payload['summary'],
+            'participants' => $participants,
+            'presentCount' => $presentCount,
+            'absentCount' => count($absentParticipants),
+            'absentParticipants' => $absentParticipants,
+            'printedAt' => Carbon::now()->translatedFormat('d F Y, H:i'),
+        ];
+    }
+
     protected function authorizeExamMonitor(Request $request, CbtExam $exam): void
     {
         $user = $request->user();
@@ -1008,6 +1142,7 @@ class CbtController extends Controller
             'not_started' => 0,
             'completed' => 0,
             'with_violations' => 0,
+            'signed_count' => 0,
             'average_progress' => 0,
         ];
 
@@ -1067,6 +1202,10 @@ class CbtController extends Controller
             if (($sub?->violations_count ?? 0) > 0) {
                 $summary['with_violations']++;
             }
+            $hasSignature = ! empty($sub?->attendance_signature);
+            if ($hasSignature) {
+                $summary['signed_count']++;
+            }
             $progressSum += $progressPercent;
 
             $rows[] = [
@@ -1088,6 +1227,8 @@ class CbtController extends Controller
                 'seconds_since_seen' => $secondsSinceSeen,
                 'started_at' => $sub?->started_at?->format('H:i:s'),
                 'submitted_at' => $sub?->submitted_at?->format('H:i:s'),
+                'has_signature' => $hasSignature,
+                'attendance_signed_at' => $sub?->attendance_signed_at?->format('H:i:s'),
                 'remaining_seconds' => $remainingSeconds,
                 'total_score' => $sub ? (float) $sub->total_score : null,
                 'is_passed' => $sub ? (bool) $sub->is_passed : null,
@@ -1109,6 +1250,15 @@ class CbtController extends Controller
                 'subject_name' => $exam->bank?->subject?->name ?? 'Mata Pelajaran',
                 'classroom_name' => $exam->classroom?->name ?? 'Semua Kelas',
                 'total_questions' => $totalQuestions,
+                'bap' => [
+                    'exam_room' => $exam->exam_room,
+                    'exam_session' => $exam->exam_session,
+                    'proctor_name' => $exam->proctor_name,
+                    'proctor_nip' => $exam->proctor_nip,
+                    'supervisor_name' => $exam->supervisor_name,
+                    'bap_notes' => $exam->bap_notes,
+                    'bap_updated_at' => $exam->bap_updated_at?->format('d/m/Y H:i'),
+                ],
             ],
             'summary' => $summary,
             'participants' => $rows,

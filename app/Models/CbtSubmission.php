@@ -29,6 +29,7 @@ class CbtSubmission extends Model
         'submitted_at' => 'datetime',
         'last_seen_at' => 'datetime',
         'last_violation_at' => 'datetime',
+        'attendance_signed_at' => 'datetime',
     ];
 
     /** @return BelongsTo<CbtExam, $this> */

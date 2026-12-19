@@ -350,6 +350,9 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::post('/academic/cbt/exams/{id}/submit-simulation', [CbtController::class, 'submitSimulation'])->name('academic.cbt.exams.submit-simulation');
     Route::get('/academic/cbt/exams/{id}/monitor', [CbtController::class, 'monitorExam'])->name('academic.cbt.exams.monitor');
     Route::get('/academic/cbt/exams/{id}/monitor/data', [CbtController::class, 'monitorExamData'])->name('academic.cbt.exams.monitor.data');
+    Route::post('/academic/cbt/exams/{id}/bap', [CbtController::class, 'saveExamBap'])->name('academic.cbt.exams.bap.save');
+    Route::get('/academic/cbt/exams/{id}/attendance-pdf', [CbtController::class, 'exportAttendancePdf'])->name('academic.cbt.exams.attendance-pdf');
+    Route::get('/academic/cbt/exams/{id}/bap-pdf', [CbtController::class, 'exportBapPdf'])->name('academic.cbt.exams.bap-pdf');
     Route::post('/academic/cbt/submissions/{id}/force-submit', [CbtController::class, 'forceSubmitSubmission'])->name('academic.cbt.submissions.force-submit');
     Route::post('/academic/cbt/submissions/{id}/reset-violations', [CbtController::class, 'resetSubmissionViolations'])->name('academic.cbt.submissions.reset-violations');
     Route::get('/academic/cbt/submissions/{id}', [CbtController::class, 'showSubmission'])->name('academic.cbt.submissions.show');

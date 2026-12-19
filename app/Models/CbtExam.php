@@ -22,6 +22,7 @@ class CbtExam extends Model
         'duration_minutes' => 'integer',
         'start_time' => 'datetime',
         'end_time' => 'datetime',
+        'bap_updated_at' => 'datetime',
         'randomize_questions' => 'boolean',
         'randomize_options' => 'boolean',
         'show_results' => 'boolean',

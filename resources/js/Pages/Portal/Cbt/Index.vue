@@ -1,6 +1,6 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, useForm, router } from '@inertiajs/vue3';
+import { nextTick, ref } from 'vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
     exams: Array,
@@ -9,20 +9,83 @@ const props = defineProps({
 
 const isTokenModalOpen = ref(false);
 const selectedExam = ref(null);
+const sigCanvasRef = ref(null);
+const hasSigned = ref(false);
+let isDrawing = false;
 
 const tokenForm = useForm({
     token: '',
+    signature: '',
 });
 
-const openTokenModal = (exam) => {
+const initSigCanvas = () => {
+    const canvas = sigCanvasRef.value;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    hasSigned.value = false;
+    tokenForm.signature = '';
+};
+
+const getPointerPos = (e) => {
+    const canvas = sigCanvasRef.value;
+    const rect = canvas.getBoundingClientRect();
+    return {
+        x: ((e.clientX - rect.left) * canvas.width) / rect.width,
+        y: ((e.clientY - rect.top) * canvas.height) / rect.height,
+    };
+};
+
+const startSign = (e) => {
+    const canvas = sigCanvasRef.value;
+    if (!canvas) return;
+    isDrawing = true;
+    hasSigned.value = true;
+    const ctx = canvas.getContext('2d');
+    const pos = getPointerPos(e);
+    ctx.beginPath();
+    ctx.moveTo(pos.x, pos.y);
+};
+
+const moveSign = (e) => {
+    if (!isDrawing) return;
+    const canvas = sigCanvasRef.value;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const pos = getPointerPos(e);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+};
+
+const endSign = () => {
+    if (!isDrawing) return;
+    isDrawing = false;
+    const canvas = sigCanvasRef.value;
+    if (canvas && hasSigned.value) {
+        tokenForm.signature = canvas.toDataURL('image/png');
+    }
+};
+
+const openTokenModal = async (exam) => {
     selectedExam.value = exam;
     tokenForm.token = '';
+    tokenForm.signature = '';
     tokenForm.clearErrors();
     isTokenModalOpen.value = true;
+    await nextTick();
+    initSigCanvas();
 };
 
 const submitToken = () => {
     if (!selectedExam.value) return;
+    if (sigCanvasRef.value && hasSigned.value) {
+        tokenForm.signature = sigCanvasRef.value.toDataURL('image/png');
+    }
 
     tokenForm.post(route('portal.cbt.start', selectedExam.value.id), {
         onSuccess: () => {
@@ -217,6 +280,37 @@ const submitToken = () => {
                         />
                         <span v-if="tokenForm.errors.token" class="text-rose-400 text-xs mt-1 block">
                             {{ tokenForm.errors.token }}
+                        </span>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-[11px] font-bold text-slate-300">
+                                Tanda Tangan Hadir <span class="text-slate-500 font-normal">(Opsional)</span>
+                            </label>
+                            <button
+                                type="button"
+                                @click="initSigCanvas"
+                                class="text-[11px] font-semibold text-indigo-400 hover:underline"
+                            >
+                                Bersihkan TTD
+                            </button>
+                        </div>
+                        <canvas
+                            ref="sigCanvasRef"
+                            width="480"
+                            height="120"
+                            class="w-full h-24 rounded-xl border border-slate-700 bg-white touch-none cursor-crosshair"
+                            @pointerdown="startSign"
+                            @pointermove="moveSign"
+                            @pointerup="endSign"
+                            @pointerleave="endSign"
+                        ></canvas>
+                        <p class="text-[10px] text-slate-500 leading-snug">
+                            Gores jari/mouse untuk TTD digital di daftar hadir. Jika dikosongkan (misal di PC lab), Anda tetap dapat tanda tangan basah di lembar cetak.
+                        </p>
+                        <span v-if="tokenForm.errors.signature" class="text-rose-400 text-xs block">
+                            {{ tokenForm.errors.signature }}
                         </span>
                     </div>
 

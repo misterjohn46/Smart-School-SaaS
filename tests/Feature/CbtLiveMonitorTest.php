@@ -277,5 +277,110 @@ class CbtLiveMonitorTest extends TestCase
         $this->actingAs($this->otherTeacher)
             ->postJson(route('academic.cbt.submissions.reset-violations', $sub->hashid))
             ->assertForbidden();
+
+        $this->actingAs($this->studentActive)
+            ->postJson(route('academic.cbt.exams.bap.save', $this->exam->hashid), ['exam_room' => 'Lab 1'])
+            ->assertForbidden();
+
+        $this->actingAs($this->otherTeacher)
+            ->postJson(route('academic.cbt.exams.bap.save', $this->exam->hashid), ['exam_room' => 'Lab 1'])
+            ->assertForbidden();
+
+        $this->actingAs($this->otherTeacher)
+            ->get(route('academic.cbt.exams.attendance-pdf', $this->exam->hashid))
+            ->assertForbidden();
+
+        $this->actingAs($this->otherTeacher)
+            ->get(route('academic.cbt.exams.bap-pdf', $this->exam->hashid))
+            ->assertForbidden();
+
+        $this->actingAs($this->studentActive)
+            ->get(route('academic.cbt.exams.attendance-pdf', $this->exam->hashid))
+            ->assertForbidden();
+
+        $this->actingAs($this->studentActive)
+            ->get(route('academic.cbt.exams.bap-pdf', $this->exam->hashid))
+            ->assertForbidden();
+    }
+
+    public function test_hybrid_attendance_signature_bap_save_and_pdf_exports(): void
+    {
+        // Generate valid tiny PNG data URL (matches canvas.toDataURL('image/png'))
+        $img = imagecreatetruecolor(80, 24);
+        $white = imagecolorallocate($img, 255, 255, 255);
+        $black = imagecolorallocate($img, 15, 23, 42);
+        imagefill($img, 0, 0, $white);
+        imageline($img, 8, 16, 70, 8, $black);
+        ob_start();
+        imagepng($img);
+        $png = (string) ob_get_clean();
+        $dataUrl = 'data:image/png;base64,'.base64_encode($png);
+
+        // Siswa 1 mulai dengan TTD digital
+        $this->actingAs($this->studentActive)
+            ->post(route('portal.cbt.start', $this->exam->id), [
+                'token' => $this->exam->token,
+                'signature' => $dataUrl,
+            ])
+            ->assertRedirect(route('portal.cbt.arena', $this->exam->id));
+
+        $sub1 = CbtSubmission::where('cbt_exam_id', $this->exam->id)
+            ->where('student_profile_id', $this->profileActive->id)
+            ->firstOrFail();
+
+        $this->assertNotNull($sub1->attendance_signature);
+        $this->assertStringStartsWith('data:image/webp;base64,', (string) $sub1->attendance_signature);
+        $this->assertNotNull($sub1->attendance_signed_at);
+
+        // Siswa 2 mulai tanpa TTD digital (opsi hybrid / TTD basah di lab PC)
+        $this->actingAs($this->studentAway)
+            ->post(route('portal.cbt.start', $this->exam->id), [
+                'token' => $this->exam->token,
+            ])
+            ->assertRedirect(route('portal.cbt.arena', $this->exam->id));
+
+        $sub2 = CbtSubmission::where('cbt_exam_id', $this->exam->id)
+            ->where('student_profile_id', $this->profileAway->id)
+            ->firstOrFail();
+
+        $this->assertNull($sub2->attendance_signature);
+        $this->assertNull($sub2->attendance_signed_at);
+
+        // Guru menyimpan metadata BAP
+        $this->actingAs($this->teacherOwner)
+            ->postJson(route('academic.cbt.exams.bap.save', $this->exam->hashid), [
+                'exam_room' => 'Lab Komputer 1',
+                'exam_session' => 'Sesi 1',
+                'proctor_name' => 'Budi Santoso, S.Pd.',
+                'proctor_nip' => '198501012010011001',
+                'supervisor_name' => 'Drs. Ahmad Hidayat',
+                'bap_notes' => 'Ujian berjalan lancar dan tertib.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 'saved')
+            ->assertJsonPath('bap.exam_room', 'Lab Komputer 1');
+
+        // Monitor JSON melaporkan signed_count = 1
+        $monitorData = $this->actingAs($this->teacherOwner)
+            ->getJson(route('academic.cbt.exams.monitor.data', $this->exam->hashid))
+            ->assertOk()
+            ->json();
+
+        $this->assertSame(1, $monitorData['summary']['signed_count']);
+        $this->assertSame('Lab Komputer 1', $monitorData['exam']['bap']['exam_room']);
+
+        // Export Daftar Hadir PDF
+        $attResponse = $this->actingAs($this->teacherOwner)
+            ->get(route('academic.cbt.exams.attendance-pdf', $this->exam->hashid))
+            ->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $attResponse->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF', (string) $attResponse->getContent());
+
+        // Export BAP PDF
+        $bapResponse = $this->actingAs($this->teacherOwner)
+            ->get(route('academic.cbt.exams.bap-pdf', $this->exam->hashid))
+            ->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $bapResponse->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF', (string) $bapResponse->getContent());
     }
 }
