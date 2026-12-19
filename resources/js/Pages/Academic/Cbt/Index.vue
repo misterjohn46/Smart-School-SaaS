@@ -518,7 +518,16 @@ const copyToClipboard = (text) => {
                         </div>
 
                         <!-- Action Buttons -->
-                        <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-1.5">
+                        <div class="flex flex-wrap items-center justify-between pt-2 border-t border-slate-100 gap-1.5">
+                            <Link
+                                :href="route('academic.cbt.exams.monitor', exam.hashid || exam.id)"
+                                class="px-2.5 py-1.5 bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"
+                                title="Pantau Progres & Status Siswa Secara Live"
+                            >
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                Monitor Live
+                            </Link>
+
                             <button
                                 @click="openSimulatorModal(exam)"
                                 class="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"

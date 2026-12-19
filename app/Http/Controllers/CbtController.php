@@ -20,6 +20,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -579,6 +580,8 @@ class CbtController extends Controller
             'student_profile_id' => $student->id,
         ], [
             'started_at' => Carbon::now(),
+            'last_seen_at' => Carbon::now(),
+            'is_focused' => true,
             'status' => 'in_progress',
             'answers' => [],
             'doubtful_answers' => [],
@@ -589,6 +592,11 @@ class CbtController extends Controller
         if (in_array($submission->status, ['submitted', 'graded'])) {
             return redirect()->route('portal.cbt.result', $exam->id);
         }
+
+        $submission->update([
+            'last_seen_at' => Carbon::now(),
+            'is_focused' => true,
+        ]);
 
         return redirect()->route('portal.cbt.arena', $exam->id);
     }
@@ -697,9 +705,42 @@ class CbtController extends Controller
         $submission->update([
             'answers' => $answers,
             'doubtful_answers' => $doubts,
+            'last_seen_at' => Carbon::now(),
+            'is_focused' => true,
         ]);
 
         return response()->json(['status' => 'saved', 'saved_at' => Carbon::now()->toTimeString()]);
+    }
+
+    /**
+     * Ping kehadiran siswa selama berada di Arena Ujian (Heartbeat ringan tiap ~20 detik)
+     */
+    public function heartbeat(Request $request, string|int $id): JsonResponse
+    {
+        $exam = $this->resolveExam($id);
+        $student = $request->user()->studentProfile;
+
+        if (! $student) {
+            return response()->json(['error' => 'Akses tidak sah'], 403);
+        }
+
+        $submission = CbtSubmission::where('cbt_exam_id', $exam->id)
+            ->where('student_profile_id', $student->id)
+            ->first();
+
+        if (! $submission || in_array($submission->status, ['submitted', 'graded'], true)) {
+            return response()->json(['status' => 'closed'], 200);
+        }
+
+        $submission->update([
+            'last_seen_at' => Carbon::now(),
+            'is_focused' => $request->boolean('focused', true),
+        ]);
+
+        return response()->json([
+            'status' => 'ok',
+            'server_time' => Carbon::now()->toIso8601String(),
+        ]);
     }
 
     /**
@@ -723,7 +764,14 @@ class CbtController extends Controller
         }
 
         $newCount = ($submission->violations_count ?? 0) + 1;
-        $submission->update(['violations_count' => $newCount]);
+        $reason = trim((string) $request->input('reason', 'Berpindah tab atau keluar layar penuh'));
+        $submission->update([
+            'violations_count' => $newCount,
+            'last_seen_at' => Carbon::now(),
+            'is_focused' => false,
+            'last_violation_reason' => Str::limit($reason !== '' ? $reason : 'Berpindah tab atau keluar layar penuh', 180, ''),
+            'last_violation_at' => Carbon::now(),
+        ]);
 
         return response()->json([
             'status' => 'recorded',
@@ -758,6 +806,16 @@ class CbtController extends Controller
      */
     protected function processFinishExam(CbtExam $exam, CbtSubmission $submission, array $answers): RedirectResponse
     {
+        $this->scoreSubmission($exam, $submission, $answers);
+
+        return redirect()->route('portal.cbt.result', $exam->id)->with('success', 'Ujian Anda telah berhasil dikirimkan!');
+    }
+
+    /**
+     * Hitung skor akhir dan kunci submission ujian.
+     */
+    protected function scoreSubmission(CbtExam $exam, CbtSubmission $submission, array $answers): CbtSubmission
+    {
         $bank = $exam->bank()->with('questions')->firstOrFail();
         $questions = $bank->questions;
 
@@ -781,13 +839,281 @@ class CbtController extends Controller
 
         $submission->update([
             'submitted_at' => Carbon::now(),
+            'last_seen_at' => Carbon::now(),
+            'is_focused' => true,
             'answers' => $answers,
             'total_score' => $finalScore,
             'is_passed' => $isPassed,
             'status' => $hasEssay ? 'submitted' : 'graded',
         ]);
 
-        return redirect()->route('portal.cbt.result', $exam->id)->with('success', 'Ujian Anda telah berhasil dikirimkan!');
+        return $submission->fresh() ?? $submission;
+    }
+
+    /**
+     * Halaman Live Monitor Pengawas CBT per Sesi Ujian
+     */
+    public function monitorExam(Request $request, string|int $id): Response
+    {
+        $exam = $this->resolveExam($id)->load(['bank.subject', 'classroom']);
+        $this->authorizeExamMonitor($request, $exam);
+
+        return Inertia::render('Academic/Cbt/Monitor', [
+            'monitor' => $this->buildMonitorPayload($exam),
+        ]);
+    }
+
+    /**
+     * Endpoint JSON Polling Ringan untuk Live Monitor Pengawas CBT
+     */
+    public function monitorExamData(Request $request, string|int $id): JsonResponse
+    {
+        $exam = $this->resolveExam($id)->load(['bank.subject', 'classroom']);
+        $this->authorizeExamMonitor($request, $exam);
+
+        return response()->json($this->buildMonitorPayload($exam));
+    }
+
+    /**
+     * Paksa selesai (Force Submit) ujian siswa oleh guru/pengawas.
+     */
+    public function forceSubmitSubmission(Request $request, string|int $id): JsonResponse|RedirectResponse
+    {
+        $submission = $this->resolveSubmission($id);
+        $exam = CbtExam::with(['bank.subject', 'classroom'])->findOrFail($submission->cbt_exam_id);
+        $this->authorizeExamMonitor($request, $exam);
+
+        if (in_array($submission->status, ['submitted', 'graded'], true)) {
+            return $request->expectsJson()
+                ? response()->json(['status' => 'already_submitted', 'message' => 'Ujian siswa sudah selesai sebelumnya.'])
+                : back()->with('status', 'Ujian siswa sudah selesai sebelumnya.');
+        }
+
+        $scored = $this->scoreSubmission($exam, $submission, $submission->answers ?? []);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'force_submitted',
+                'total_score' => $scored->total_score,
+                'message' => 'Sesi ujian siswa berhasil diakhiri dan dinilai.',
+            ]);
+        }
+
+        return back()->with('status', 'Sesi ujian siswa berhasil diakhiri dan dinilai.');
+    }
+
+    /**
+     * Reset hitungan pelanggaran & pulihkan fokus agar siswa dapat melanjutkan ujian.
+     */
+    public function resetSubmissionViolations(Request $request, string|int $id): JsonResponse|RedirectResponse
+    {
+        $submission = $this->resolveSubmission($id);
+        $exam = CbtExam::with(['bank.subject', 'classroom'])->findOrFail($submission->cbt_exam_id);
+        $this->authorizeExamMonitor($request, $exam);
+
+        $submission->update([
+            'violations_count' => 0,
+            'last_violation_reason' => null,
+            'last_violation_at' => null,
+            'is_focused' => true,
+            'last_seen_at' => Carbon::now(),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'reset',
+                'message' => 'Catatan pelanggaran siswa berhasil direset.',
+            ]);
+        }
+
+        return back()->with('status', 'Catatan pelanggaran siswa berhasil direset.');
+    }
+
+    protected function authorizeExamMonitor(Request $request, CbtExam $exam): void
+    {
+        $user = $request->user();
+        if (! $user) {
+            abort(403);
+        }
+
+        $isAdmin = $user->hasAnyRole(['admin', 'super_admin', 'operator', 'kepala_sekolah']);
+        if ($isAdmin) {
+            return;
+        }
+
+        $bankTeacherId = (int) ($exam->bank?->teacher_user_id ?? 0);
+        if ($bankTeacherId === (int) $user->id) {
+            return;
+        }
+
+        $teachesClassOrSubject = LessonSchedule::where('teacher_user_id', $user->id)
+            ->where('is_active', true)
+            ->where(function ($q) use ($exam): void {
+                if ($exam->classroom_id) {
+                    $q->where('classroom_id', $exam->classroom_id);
+                }
+                if ($exam->bank?->subject_id) {
+                    $q->orWhere('subject_id', $exam->bank->subject_id);
+                }
+            })
+            ->exists();
+
+        if (! $teachesClassOrSubject) {
+            abort(403, 'Anda tidak berwenang memantau sesi ujian ini.');
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function buildMonitorPayload(CbtExam $exam): array
+    {
+        $questionIds = CbtQuestion::where('cbt_bank_id', $exam->cbt_bank_id)
+            ->pluck('id')
+            ->map(fn ($id): string => (string) $id)
+            ->all();
+        $totalQuestions = count($questionIds);
+
+        $studentsQuery = StudentProfile::with(['user', 'classroom'])
+            ->where(function ($q): void {
+                $q->where('academic_status', 'active')
+                    ->orWhereNull('academic_status');
+            })
+            ->orderBy('full_name');
+
+        if ($exam->classroom_id) {
+            $studentsQuery->where('classroom_id', $exam->classroom_id);
+        }
+
+        $students = $studentsQuery->get();
+        $submissions = CbtSubmission::where('cbt_exam_id', $exam->id)
+            ->get()
+            ->keyBy('student_profile_id');
+
+        // Sertakan siswa yang sudah punya submission walau sudah berpindah kelas / nonaktif.
+        $missingIds = $submissions->keys()->diff($students->pluck('id'))->all();
+        if ($missingIds !== []) {
+            $extraStudents = StudentProfile::with(['user', 'classroom'])->whereIn('id', $missingIds)->get();
+            $students = $students->concat($extraStudents)->sortBy('full_name')->values();
+        }
+
+        $now = Carbon::now();
+        $durationSeconds = max(60, ((int) $exam->duration_minutes) * 60);
+
+        $summary = [
+            'total_participants' => 0,
+            'active' => 0,
+            'tab_away' => 0,
+            'offline' => 0,
+            'not_started' => 0,
+            'completed' => 0,
+            'with_violations' => 0,
+            'average_progress' => 0,
+        ];
+
+        $progressSum = 0;
+        $rows = [];
+
+        foreach ($students as $student) {
+            /** @var CbtSubmission|null $sub */
+            $sub = $submissions->get($student->id);
+            $answeredCount = 0;
+            $remainingSeconds = null;
+            $secondsSinceSeen = null;
+            $monitorState = 'not_started';
+
+            if ($sub) {
+                $answers = is_array($sub->answers) ? $sub->answers : [];
+                foreach ($questionIds as $qId) {
+                    $val = $answers[$qId] ?? null;
+                    if ($val !== null && $val !== '' && $val !== []) {
+                        $answeredCount++;
+                    }
+                }
+
+                if (in_array($sub->status, ['submitted', 'graded'], true)) {
+                    $monitorState = 'completed';
+                    $remainingSeconds = 0;
+                } else {
+                    if ($sub->started_at) {
+                        $elapsed = (int) Carbon::parse($sub->started_at)->diffInSeconds($now, false);
+                        $remainingSeconds = max(0, $durationSeconds - max(0, $elapsed));
+                    }
+
+                    $secondsSinceSeen = $sub->last_seen_at
+                        ? max(0, (int) Carbon::parse($sub->last_seen_at)->diffInSeconds($now, false))
+                        : null;
+
+                    $secondsSinceViolation = $sub->last_violation_at
+                        ? max(0, (int) Carbon::parse($sub->last_violation_at)->diffInSeconds($now, false))
+                        : null;
+
+                    if ($secondsSinceSeen === null || $secondsSinceSeen > 60) {
+                        $monitorState = 'offline';
+                    } elseif (! $sub->is_focused || ($secondsSinceViolation !== null && $secondsSinceViolation <= 45)) {
+                        $monitorState = 'tab_away';
+                    } else {
+                        $monitorState = 'active';
+                    }
+                }
+            }
+
+            $progressPercent = $totalQuestions > 0
+                ? (int) min(100, round(($answeredCount / $totalQuestions) * 100))
+                : 0;
+
+            $summary['total_participants']++;
+            $summary[$monitorState]++;
+            if (($sub?->violations_count ?? 0) > 0) {
+                $summary['with_violations']++;
+            }
+            $progressSum += $progressPercent;
+
+            $rows[] = [
+                'student_profile_id' => $student->id,
+                'name' => $student->full_name ?: ($student->user?->name ?? 'Siswa'),
+                'nisn' => $student->nisn ?: '-',
+                'classroom_name' => $student->classroom?->name ?? '-',
+                'submission_id' => $sub?->id,
+                'submission_hashid' => $sub?->hashid,
+                'submission_status' => $sub?->status,
+                'monitor_state' => $monitorState,
+                'answered_count' => $answeredCount,
+                'total_questions' => $totalQuestions,
+                'progress_percent' => $progressPercent,
+                'violations_count' => (int) ($sub?->violations_count ?? 0),
+                'last_violation_reason' => $sub?->last_violation_reason,
+                'last_violation_at' => $sub?->last_violation_at?->format('H:i:s'),
+                'last_seen_at' => $sub?->last_seen_at?->format('H:i:s'),
+                'seconds_since_seen' => $secondsSinceSeen,
+                'started_at' => $sub?->started_at?->format('H:i:s'),
+                'submitted_at' => $sub?->submitted_at?->format('H:i:s'),
+                'remaining_seconds' => $remainingSeconds,
+                'total_score' => $sub ? (float) $sub->total_score : null,
+                'is_passed' => $sub ? (bool) $sub->is_passed : null,
+            ];
+        }
+
+        $summary['average_progress'] = $summary['total_participants'] > 0
+            ? (int) round($progressSum / $summary['total_participants'])
+            : 0;
+
+        return [
+            'exam' => [
+                'id' => $exam->id,
+                'hashid' => $exam->hashid,
+                'title' => $exam->title,
+                'token' => $exam->token,
+                'status' => $exam->status,
+                'duration_minutes' => (int) $exam->duration_minutes,
+                'subject_name' => $exam->bank?->subject?->name ?? 'Mata Pelajaran',
+                'classroom_name' => $exam->classroom?->name ?? 'Semua Kelas',
+                'total_questions' => $totalQuestions,
+            ],
+            'summary' => $summary,
+            'participants' => $rows,
+            'updated_at' => $now->format('H:i:s'),
+        ];
     }
 
     /** @return list<string> */

@@ -23,9 +23,12 @@ class CbtSubmission extends Model
         'essay_scores' => 'array',
         'total_score' => 'float',
         'is_passed' => 'boolean',
+        'is_focused' => 'boolean',
         'violations_count' => 'integer',
         'started_at' => 'datetime',
         'submitted_at' => 'datetime',
+        'last_seen_at' => 'datetime',
+        'last_violation_at' => 'datetime',
     ];
 
     /** @return BelongsTo<CbtExam, $this> */

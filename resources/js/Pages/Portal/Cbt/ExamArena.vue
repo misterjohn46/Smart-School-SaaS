@@ -22,6 +22,7 @@ const lastSavedTime = ref('');
 // State Timer
 const remainingSeconds = ref(props.exam.remaining_seconds || 3600);
 let timerInterval = null;
+let heartbeatInterval = null;
 
 // State Anti-Cheat
 const isFullscreen = ref(false);
@@ -264,6 +265,7 @@ const recordCheatingViolation = async (reason) => {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
             },
+            body: JSON.stringify({ reason }),
         });
         if (response.ok) {
             const data = await response.json();
@@ -315,6 +317,24 @@ const submitFinalExam = () => {
     });
 };
 
+const sendHeartbeat = async () => {
+    if (isSubmitting.value) return;
+    try {
+        await fetch(route('portal.cbt.heartbeat', props.exam.id), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+            },
+            body: JSON.stringify({
+                focused: document.visibilityState === 'visible' && document.hasFocus(),
+            }),
+        });
+    } catch (e) {
+        // silent
+    }
+};
+
 // Lifecycle
 onMounted(() => {
     // Jalankan timer
@@ -326,6 +346,10 @@ onMounted(() => {
             submitFinalExam();
         }
     }, 1000);
+
+    // Ping kehadiran siswa ke dashboard pengawas (tiap 20 detik)
+    sendHeartbeat();
+    heartbeatInterval = setInterval(sendHeartbeat, 20000);
 
     // Pasang listener Anti-Cheat
     document.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -343,6 +367,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     if (timerInterval) clearInterval(timerInterval);
+    if (heartbeatInterval) clearInterval(heartbeatInterval);
     document.removeEventListener('fullscreenchange', handleFullscreenChange);
     document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
     document.removeEventListener('visibilitychange', handleVisibilityChange);

@@ -167,6 +167,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/portal/cbt/{id}/start', [CbtController::class, 'startExam'])->name('portal.cbt.start');
     Route::get('/portal/cbt/{id}/arena', [CbtController::class, 'examArena'])->name('portal.cbt.arena');
     Route::post('/portal/cbt/{id}/autosave', [CbtController::class, 'autosaveAnswer'])->name('portal.cbt.autosave');
+    Route::post('/portal/cbt/{id}/heartbeat', [CbtController::class, 'heartbeat'])->name('portal.cbt.heartbeat');
     Route::post('/portal/cbt/{id}/violation', [CbtController::class, 'recordViolation'])->name('portal.cbt.violation');
     Route::post('/portal/cbt/{id}/finish', [CbtController::class, 'finishExam'])->name('portal.cbt.finish');
     Route::get('/portal/cbt/{id}/result', [CbtController::class, 'examResult'])->name('portal.cbt.result');
@@ -347,6 +348,10 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::post('/academic/cbt/exams/{id}/regenerate-token', [CbtController::class, 'regenerateToken'])->name('academic.cbt.exams.regenerate-token');
     Route::post('/academic/cbt/exams/{id}/push-grades', [CbtController::class, 'pushGradesToGradebook'])->name('academic.cbt.exams.push-grades');
     Route::post('/academic/cbt/exams/{id}/submit-simulation', [CbtController::class, 'submitSimulation'])->name('academic.cbt.exams.submit-simulation');
+    Route::get('/academic/cbt/exams/{id}/monitor', [CbtController::class, 'monitorExam'])->name('academic.cbt.exams.monitor');
+    Route::get('/academic/cbt/exams/{id}/monitor/data', [CbtController::class, 'monitorExamData'])->name('academic.cbt.exams.monitor.data');
+    Route::post('/academic/cbt/submissions/{id}/force-submit', [CbtController::class, 'forceSubmitSubmission'])->name('academic.cbt.submissions.force-submit');
+    Route::post('/academic/cbt/submissions/{id}/reset-violations', [CbtController::class, 'resetSubmissionViolations'])->name('academic.cbt.submissions.reset-violations');
     Route::get('/academic/cbt/submissions/{id}', [CbtController::class, 'showSubmission'])->name('academic.cbt.submissions.show');
     Route::post('/academic/cbt/submissions/{id}/grade-essay', [CbtController::class, 'gradeEssay'])->name('academic.cbt.submissions.grade-essay');
     Route::get('/academic/cbt/template-docx', [CbtController::class, 'downloadDocxTemplate'])->name('academic.cbt.template-docx');
