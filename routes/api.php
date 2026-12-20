@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\IotAttendanceController;
 use App\Http\Controllers\Api\V1\MidtransWebhookController;
+use App\Http\Controllers\Api\V1\MobileController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
@@ -21,6 +22,14 @@ use Illuminate\Support\Facades\Route;
 
 // Public routes (tidak perlu login)
 Route::prefix('v1')->group(function () {
+    Route::get('/mobile/school', [MobileController::class, 'school'])->middleware('throttle:30,1');
+    Route::post('/mobile/login', [MobileController::class, 'login'])->middleware('throttle:api-login');
+    Route::middleware(['auth:sanctum', 'verified'])->group(function () {
+        Route::get('/mobile/home', [MobileController::class, 'home']);
+        Route::post('/mobile/attendance', [MobileController::class, 'checkIn'])->middleware('throttle:10,1');
+        Route::post('/mobile/journals', [MobileController::class, 'journal'])->middleware('throttle:20,1');
+        Route::post('/mobile/cbt', [MobileController::class, 'cbtTicket'])->middleware('throttle:10,1');
+    });
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:api-register');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
 

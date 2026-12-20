@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicReportController;
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\Api\V1\MobileController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceRecapController;
 use App\Http\Controllers\AttendanceSettingController;
@@ -113,6 +114,9 @@ Route::post('/buku-tamu', [GuestbookController::class, 'kioskStore'])
 Route::post('/buku-tamu/checkout', [GuestbookController::class, 'kioskCheckout'])
     ->middleware('throttle:20,1')
     ->name('guestbook.kiosk.checkout');
+
+Route::get('/mobile/cbt/{ticket}', [MobileController::class, 'openCbt'])
+    ->where('ticket', '[A-Za-z0-9]{64}')->middleware('throttle:20,1')->name('mobile.cbt.open');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
