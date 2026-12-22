@@ -17,6 +17,7 @@ const props = defineProps({
 
 const menus = [
     { label: 'Sekolah Mitra (Tenants)', route: 'central.tenants.index', icon: 'database' },
+    { label: 'Dashboard Yayasan', route: 'central.foundations.index', icon: 'chart' },
     { label: 'Paket Langganan SaaS', route: 'central.plans.index', icon: 'rectangle-stack' },
     { label: 'Tagihan SaaS (Invoices)', route: 'central.invoices.index', icon: 'credit-card' },
     { label: 'Sistem & Maintenance', route: 'central.maintenance.index', icon: 'cog' },

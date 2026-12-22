@@ -12,6 +12,7 @@ use App\Http\Controllers\CanteenController;
 use App\Http\Controllers\CashbookController;
 use App\Http\Controllers\CbtController;
 use App\Http\Controllers\CbtDiagnosticsController;
+use App\Http\Controllers\Central\FoundationDashboardController;
 use App\Http\Controllers\Central\InvoiceManagementController;
 use App\Http\Controllers\Central\MaintenanceController;
 use App\Http\Controllers\Central\PlanManagementController;
@@ -661,6 +662,13 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('central')->name('centra
     Route::post('/maintenance/installer', [MaintenanceController::class, 'runInstallerAction'])->name('maintenance.installer.action');
     Route::post('/maintenance/domains/verify', [MaintenanceController::class, 'verifyDomain'])->name('maintenance.domains.verify');
     Route::post('/maintenance/domains/provision-ssl', [MaintenanceController::class, 'provisionSsl'])->name('maintenance.domains.provision-ssl');
+
+    // Dashboard Yayasan (Multi-Sekolah)
+    Route::get('/foundations', [FoundationDashboardController::class, 'index'])->name('foundations.index');
+    Route::post('/foundations', [FoundationDashboardController::class, 'store'])->name('foundations.store');
+    Route::put('/foundations/{id}/tenants', [FoundationDashboardController::class, 'syncTenants'])->name('foundations.tenants.sync');
+    Route::get('/foundations/{id}/export-pdf', [FoundationDashboardController::class, 'exportPdf'])->name('foundations.export-pdf');
+    Route::delete('/foundations/{id}', [FoundationDashboardController::class, 'destroy'])->name('foundations.destroy');
 });
 
 require __DIR__.'/auth.php';
