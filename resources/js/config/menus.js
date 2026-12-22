@@ -24,6 +24,7 @@ export const adminMenus = [
     { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },
     { label: 'POS Kasir SPP', route: 'finance.pos', icon: 'credit-card' },
     { label: 'Honor Guru', route: 'finance.teaching-payroll.index', icon: 'wallet' },
+    { label: 'Buku Kas & Neraca', route: 'finance.cashbook.index', icon: 'chart' },
     { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
     { label: 'Rekap & Cetak Absen', route: 'attendance.recap.index', icon: 'clipboard-check' },

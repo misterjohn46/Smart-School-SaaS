@@ -8,6 +8,7 @@ use App\Http\Controllers\AttendanceRecapController;
 use App\Http\Controllers\AttendanceSettingController;
 use App\Http\Controllers\BukuIndukController;
 use App\Http\Controllers\CanteenController;
+use App\Http\Controllers\CashbookController;
 use App\Http\Controllers\CbtController;
 use App\Http\Controllers\Central\InvoiceManagementController;
 use App\Http\Controllers\Central\PlanManagementController;
@@ -482,6 +483,17 @@ Route::middleware(['auth', $roleFinance])->group(function () {
     Route::post('/finance/fee-categories', [FinanceController::class, 'storeFeeCategory'])->name('finance.fee-categories.store');
     Route::put('/finance/fee-categories/{id}', [FinanceController::class, 'updateFeeCategory'])->name('finance.fee-categories.update');
     Route::delete('/finance/fee-categories/{id}', [FinanceController::class, 'destroyFeeCategory'])->name('finance.fee-categories.destroy');
+
+    // Buku Kas, Arus Kas & Neraca Keuangan (Static routes sebelum dynamic {id})
+    Route::get('/finance/cashbook', [CashbookController::class, 'index'])->name('finance.cashbook.index');
+    Route::get('/finance/cashbook/export-pdf', [CashbookController::class, 'exportPdf'])->name('finance.cashbook.export-pdf');
+    Route::get('/finance/cashbook/export-csv', [CashbookController::class, 'exportCsv'])->name('finance.cashbook.export-csv');
+    Route::post('/finance/cashbook/categories', [CashbookController::class, 'storeCategory'])->name('finance.cashbook.categories.store');
+    Route::delete('/finance/cashbook/categories/{id}', [CashbookController::class, 'destroyCategory'])->name('finance.cashbook.categories.destroy');
+    Route::get('/finance/cashbook/proof/{hashId}', [CashbookController::class, 'proof'])->name('finance.cashbook.proof');
+    Route::post('/finance/cashbook', [CashbookController::class, 'store'])->name('finance.cashbook.store');
+    Route::put('/finance/cashbook/{id}', [CashbookController::class, 'update'])->name('finance.cashbook.update');
+    Route::delete('/finance/cashbook/{id}', [CashbookController::class, 'destroy'])->name('finance.cashbook.destroy');
 });
 
 /*
