@@ -1,6 +1,7 @@
 package id.vegamediapro.sekolah
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -184,16 +185,40 @@ internal fun CampusHome(
 
 @Composable
 private fun CampusHeader(school: String, logo: ImageBitmap?, role: String, busy: Boolean, refresh: () -> Unit) {
-    Surface(color = Color.White, shape = RoundedCornerShape(20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (logo == null) Initials(school, Color(0xFFFFE5D5), Color(0xFF8D3D28), 40)
-            else Image(logo, "Logo sekolah", Modifier.size(40.dp).padding(2.dp))
-            Column(Modifier.weight(1f)) {
-                Text(school, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Portal $role", style = MaterialTheme.typography.labelMedium, color = Color(0xFF625A68))
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, AppPalette.Border),
+        shadowElevation = 2.dp,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (logo == null) Initials(school, Color(0xFFE0E7FF), AppPalette.Indigo, 42)
+            else Surface(shape = RoundedCornerShape(12.dp), color = AppPalette.SurfaceMuted) {
+                Image(logo, "Logo sekolah", Modifier.size(42.dp).padding(4.dp))
             }
-            IconButton(onClick = refresh, enabled = !busy) { Icon(Icons.Filled.Refresh, "Muat ulang data") }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(school, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = AppPalette.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Surface(shape = RoundedCornerShape(999.dp), color = Color(0xFFEEF2FF)) {
+                    Text(
+                        "PORTAL ${role.uppercase(Locale.ROOT)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AppPalette.Indigo,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            FilledTonalIconButton(
+                onClick = refresh,
+                enabled = !busy,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = AppPalette.SurfaceMuted),
+            ) {
+                Icon(Icons.Filled.Refresh, "Muat ulang data", tint = AppPalette.TextPrimary)
+            }
         }
     }
 }
@@ -203,23 +228,38 @@ private fun CampusHero(
     label: String, title: String, description: String, glyph: ImageVector,
     action: String, enabled: Boolean, onClick: () -> Unit, mint: Boolean = false,
 ) {
-    val palette = if (mint) listOf(Color(0xFFBCEDDA), Color(0xFFE6F4BB)) else listOf(Color(0xFFFFA594), Color(0xFFFFD0A0))
-    val ink = if (mint) Color(0xFF125447) else Color(0xFF732D24)
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(palette))) {
+    val palette = if (mint) listOf(Color(0xFF047857), Color(0xFF10B981)) else listOf(Color(0xFF312E81), Color(0xFF6366F1))
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.linearGradient(palette)),
+    ) {
         Canvas(Modifier.matchParentSize()) {
-            drawCircle(Color.White.copy(alpha = 0.23f), radius = size.width * 0.23f, center = Offset(size.width * 0.97f, size.height * 0.17f))
-            drawCircle(Color.White.copy(alpha = 0.2f), radius = size.width * 0.19f, center = Offset(size.width * 0.83f, size.height * 1.12f))
+            drawCircle(Color.White.copy(alpha = 0.12f), radius = size.width * 0.28f, center = Offset(size.width * 0.94f, size.height * 0.12f))
+            drawCircle(Color.White.copy(alpha = 0.08f), radius = size.width * 0.22f, center = Offset(size.width * 0.8f, size.height * 1.05f))
         }
-        Icon(glyph, null, Modifier.align(Alignment.TopEnd).padding(16.dp).size(72.dp), tint = ink.copy(alpha = 0.16f))
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(glyph, null, Modifier.size(20.dp), tint = ink)
-                Text(label, style = MaterialTheme.typography.labelLarge, color = ink, fontWeight = FontWeight.Bold)
+        Icon(glyph, null, Modifier.align(Alignment.TopEnd).padding(16.dp).size(72.dp), tint = Color.White.copy(alpha = 0.14f))
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = RoundedCornerShape(999.dp), color = Color.White.copy(alpha = 0.2f)) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(glyph, null, Modifier.size(14.dp), tint = Color.White)
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                }
             }
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color(0xFF271D22))
-            if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodyMedium, color = ink)
-            Button(onClick = onClick, enabled = enabled, colors = ButtonDefaults.buttonColors(containerColor = ink), shape = RoundedCornerShape(14.dp)) {
-                Text(action)
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Color.White)
+            if (description.isNotBlank()) Text(description, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.88f))
+            Button(
+                onClick = onClick,
+                enabled = enabled,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = palette.first()),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Text(action, fontWeight = FontWeight.Bold)
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
             }
         }
@@ -228,14 +268,24 @@ private fun CampusHero(
 
 @Composable
 private fun CampusTile(item: CampusSection, description: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
-    Card(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 132.dp), shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = item.background, disabledContainerColor = item.background.copy(alpha = 0.6f))) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 128.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, AppPalette.Border),
+        shadowElevation = 2.dp,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(item.background),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(item.icon, null, Modifier.size(21.dp), tint = item.ink)
             }
-            Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = Color(0xFF211D2B))
-            Text(description, style = MaterialTheme.typography.bodySmall, color = item.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = AppPalette.TextPrimary)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = AppPalette.TextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
