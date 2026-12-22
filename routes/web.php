@@ -550,6 +550,11 @@ Route::middleware(['auth', $roleCashier])->group(function () {
 */
 Route::middleware(['auth', $roleCanteenVendor])->group(function () {
     Route::get('/canteen/stand/{standId}/pos', [CanteenController::class, 'standPos'])->name('canteen.stand.pos');
+    Route::post('/canteen/stand/{standId}/toggle-status', [CanteenController::class, 'toggleStandStatus'])->name('canteen.stand.toggle-status');
+    Route::post('/canteen/stand/{standId}/verify-qr', [CanteenController::class, 'verifyOrderQr'])->name('canteen.stand.verify-qr');
+    Route::post('/canteen/stand/{standId}/withdrawals', [CanteenController::class, 'requestWithdrawal'])->name('canteen.stand.withdrawals.store');
+    Route::post('/canteen/withdrawals/{id}/process', [CanteenController::class, 'processWithdrawal'])->name('canteen.withdrawals.process');
+    Route::post('/canteen/rfid/lookup', [CanteenController::class, 'lookupRfidBuyer'])->name('canteen.rfid.lookup');
     Route::post('/canteen/orders/{orderId}/status', [CanteenController::class, 'updateStatus'])->name('canteen.order.status');
 
     // Manajemen Stand & Menu E-Kantin di SPA

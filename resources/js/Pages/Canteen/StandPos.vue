@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Sidebar from '@/Components/Sidebar.vue';
 
@@ -7,16 +7,158 @@ const props = defineProps({
     stand: Object,
     menus: Array,
     todayOrders: Array,
+    withdrawals: {
+        type: Array,
+        default: () => [],
+    },
+    canApproveWithdrawals: {
+        type: Boolean,
+        default: false,
+    },
 });
 
-const activeTab = ref('pos'); // 'pos' or 'orders'
+const activeTab = ref('pos'); // 'pos' | 'orders' | 'finance'
+const standIsOpen = ref(Boolean(props.stand?.is_active));
 const cart = ref([]);
-const buyerIdentifier = ref('0051234567'); // Default demo student NISN
-const buyerPin = ref('123456'); // Demo PIN
+const buyerIdentifier = ref('');
+const rfidStudent = ref(null);
+const buyerPin = ref('');
 const paymentMethod = ref('wallet');
 const isSubmitting = ref(false);
 const statusMessage = ref('');
 const errorMessage = ref('');
+
+const qrInput = ref('');
+const qrFeedback = ref('');
+const wdAmount = ref('');
+const wdBank = ref('');
+const wdNotes = ref('');
+const wdSubmitting = ref(false);
+
+const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+const toggleStandStatus = async () => {
+    try {
+        const res = await fetch(route('canteen.stand.toggle-status', props.stand.id), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            body: JSON.stringify({ is_active: !standIsOpen.value }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            standIsOpen.value = Boolean(data.is_active);
+            statusMessage.value = data.message;
+        }
+    } catch {
+        errorMessage.value = 'Gagal mengubah status stand.';
+    }
+};
+
+const lookupBuyerRfid = async () => {
+    if (!buyerIdentifier.value.trim()) return;
+    errorMessage.value = '';
+    statusMessage.value = '';
+    try {
+        const res = await fetch(route('canteen.rfid.lookup'), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            body: JSON.stringify({ identifier: buyerIdentifier.value.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Siswa tidak ditemukan.');
+        rfidStudent.value = data.student;
+        statusMessage.value = `Kartu terdeteksi: ${data.student.name} (Saldo ${formatRupiah(data.student.wallet_balance)})`;
+    } catch (err) {
+        rfidStudent.value = null;
+        errorMessage.value = err?.message || 'Gagal membaca kartu RFID.';
+    }
+};
+
+const verifyQrOrder = async () => {
+    if (!qrInput.value.trim()) return;
+    qrFeedback.value = '';
+    errorMessage.value = '';
+    try {
+        const res = await fetch(route('canteen.stand.verify-qr', props.stand.id), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            body: JSON.stringify({ order_number: qrInput.value.trim(), complete: true }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Kupon QR tidak ditemukan.');
+        qrFeedback.value = data.message;
+        qrInput.value = '';
+        const idx = ordersList.value.findIndex((o) => o.id === data.order.id);
+        if (idx >= 0) ordersList.value[idx].order_status = data.order.order_status;
+    } catch (err) {
+        errorMessage.value = err?.message || 'Gagal memverifikasi QR pesanan.';
+    }
+};
+
+const submitWithdrawal = async () => {
+    if (!wdAmount.value) return;
+    wdSubmitting.value = true;
+    errorMessage.value = '';
+    statusMessage.value = '';
+    try {
+        const res = await fetch(route('canteen.stand.withdrawals.store', props.stand.id), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            body: JSON.stringify({
+                amount: Number(wdAmount.value),
+                bank_account: wdBank.value,
+                notes: wdNotes.value,
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal mengajukan penarikan saldo.');
+        statusMessage.value = data.message;
+        wdAmount.value = '';
+        wdNotes.value = '';
+        router.reload({ only: ['stand', 'withdrawals'] });
+    } catch (err) {
+        errorMessage.value = err?.message || 'Gagal mengajukan penarikan saldo.';
+    } finally {
+        wdSubmitting.value = false;
+    }
+};
+
+const processWd = async (id, status) => {
+    try {
+        const res = await fetch(route('canteen.withdrawals.process', id), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+            },
+            body: JSON.stringify({ status }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            statusMessage.value = data.message;
+            router.reload({ only: ['stand', 'withdrawals'] });
+        }
+    } catch {
+        errorMessage.value = 'Gagal memproses penarikan saldo.';
+    }
+};
 
 const ordersList = ref([...props.todayOrders]);
 
@@ -74,6 +216,7 @@ const submitOrder = async () => {
             },
             body: JSON.stringify({
                 canteen_stand_id: props.stand.id,
+                student_profile_id: rfidStudent.value?.id || null,
                 items: cart.value.map(i => ({
                     menu_id: i.menu_id,
                     quantity: i.quantity,
@@ -167,42 +310,68 @@ const updateOrderStatus = async (orderId, newStatus) => {
                     </div>
                 </div>
 
-                <!-- Tab Switcher -->
-                <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+                <!-- Tab Switcher & Status Toggle -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                         type="button"
-                        @click="activeTab = 'pos'"
+                        @click="toggleStandStatus"
                         :class="[
-                            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition',
-                            activeTab === 'pos'
-                                ? 'bg-indigo-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900'
+                            'px-3 py-1.5 rounded-xl text-xs font-bold border transition',
+                            standIsOpen
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
                         ]"
                     >
-                        Kasir Baru
+                        {{ standIsOpen ? '● Stand BUKA' : '○ Stand TUTUP' }}
                     </button>
-                    <button
-                        type="button"
-                        @click="activeTab = 'orders'"
-                        :class="[
-                            'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5',
-                            activeTab === 'orders'
-                                ? 'bg-indigo-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900'
-                        ]"
-                    >
-                        <span>Antrean Pesanan</span>
-                        <span
+                    <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button
+                            type="button"
+                            @click="activeTab = 'pos'"
                             :class="[
-                                'px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold',
-                                activeTab === 'orders'
-                                    ? 'bg-white text-indigo-700'
-                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                'px-3.5 py-1.5 rounded-lg text-xs font-bold transition',
+                                activeTab === 'pos'
+                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                    : 'text-slate-600 hover:text-slate-900'
                             ]"
                         >
-                            {{ ordersList.length }}
-                        </span>
-                    </button>
+                            Kasir Baru
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeTab = 'orders'"
+                            :class="[
+                                'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5',
+                                activeTab === 'orders'
+                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            ]"
+                        >
+                            <span>Antrean Pesanan</span>
+                            <span
+                                :class="[
+                                    'px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold',
+                                    activeTab === 'orders'
+                                        ? 'bg-white text-indigo-700'
+                                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                ]"
+                            >
+                                {{ ordersList.length }}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="activeTab = 'finance'"
+                            :class="[
+                                'px-3.5 py-1.5 rounded-lg text-xs font-bold transition',
+                                activeTab === 'finance'
+                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                    : 'text-slate-600 hover:text-slate-900'
+                            ]"
+                        >
+                            Omzet &amp; Tarik Saldo
+                        </button>
+                    </div>
                 </div>
             </header>
 
@@ -260,6 +429,18 @@ const updateOrderStatus = async (orderId, newStatus) => {
                             <div v-if="errorMessage" class="p-3 mb-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
                                 {{ errorMessage }}
                             </div>
+
+                            <!-- Tap Kartu RFID / NISN Pembeli -->
+                            <form @submit.prevent="lookupBuyerRfid" class="mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                <label class="block text-[11px] font-bold text-slate-600">Tap Kartu RFID / NISN Pembeli</label>
+                                <div class="flex gap-1.5">
+                                    <input v-model="buyerIdentifier" type="text" placeholder="Scan kartu RFID atau NISN..." class="flex-1 rounded-lg border-slate-300 text-xs font-mono" />
+                                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Cek</button>
+                                </div>
+                                <div v-if="rfidStudent" class="text-[11px] text-emerald-700 font-semibold">
+                                    {{ rfidStudent.name }} ({{ rfidStudent.classroom }}) &bull; Saldo: {{ formatRupiah(rfidStudent.wallet_balance) }} &bull; Sisa limit: {{ formatRupiah(rfidStudent.remaining_limit) }}
+                                </div>
+                            </form>
 
                             <!-- Cart Items -->
                             <div v-if="cart.length === 0" class="text-center py-12 text-slate-500 text-xs">
@@ -361,8 +542,15 @@ const updateOrderStatus = async (orderId, newStatus) => {
                 </div>
 
                 <!-- Orders Queue Tab Layout -->
-                <div v-else class="space-y-4">
-                    <h2 class="text-sm font-bold text-slate-900">Antrean Pesanan Masuk Hari Ini ({{ ordersList.length }})</h2>
+                <div v-else-if="activeTab === 'orders'" class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <h2 class="text-sm font-bold text-slate-900">Antrean Pesanan Masuk Hari Ini ({{ ordersList.length }})</h2>
+                        <form @submit.prevent="verifyQrOrder" class="flex items-center gap-2">
+                            <input v-model="qrInput" type="text" placeholder="Scan QR kupon / No. pesanan..." class="rounded-xl border-slate-300 text-xs font-mono w-56" />
+                            <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Verifikasi QR</button>
+                        </form>
+                    </div>
+                    <div v-if="qrFeedback" class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-bold text-emerald-700">{{ qrFeedback }}</div>
 
                     <div v-if="ordersList.length === 0" class="bg-white border border-slate-200 rounded-2xl p-12 text-center text-slate-500 text-xs shadow-sm">
                         Belum ada pesanan masuk pada stand ini hari ini.
@@ -430,6 +618,74 @@ const updateOrderStatus = async (orderId, newStatus) => {
                                     </button>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Omzet & Penarikan Saldo Vendor -->
+                <div v-else-if="activeTab === 'finance'" class="space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <span class="text-[11px] font-bold uppercase text-slate-400">Omzet Hari Ini</span>
+                            <div class="text-2xl font-black text-emerald-700 mt-1">{{ formatRupiah(stand.today_revenue) }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <span class="text-[11px] font-bold uppercase text-slate-400">Total Omzet Akumulasi</span>
+                            <div class="text-2xl font-black text-slate-900 mt-1">{{ formatRupiah(stand.total_revenue) }}</div>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                            <span class="text-[11px] font-bold uppercase text-indigo-600">Saldo Tersedia Ditarik</span>
+                            <div class="text-2xl font-black text-indigo-700 mt-1">{{ formatRupiah(stand.available_balance) }}</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                        <h3 class="text-sm font-bold text-slate-900">Ajukan Penarikan Saldo (Withdrawal)</h3>
+                        <form @submit.prevent="submitWithdrawal" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                            <input v-model="wdAmount" type="number" min="10000" required placeholder="Nominal (Rp, min 10.000)" class="rounded-xl border-slate-200 text-xs" />
+                            <input v-model="wdBank" type="text" placeholder="Rekening / E-Wallet tujuan" class="rounded-xl border-slate-200 text-xs" />
+                            <input v-model="wdNotes" type="text" placeholder="Catatan (opsional)" class="rounded-xl border-slate-200 text-xs" />
+                            <button type="submit" :disabled="wdSubmitting" class="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2">
+                                {{ wdSubmitting ? 'Mengirim...' : 'Ajukan Tarik Saldo' }}
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-3 px-4">No Pengajuan</th>
+                                        <th class="py-3 px-4">Rekening Tujuan</th>
+                                        <th class="py-3 px-4 text-right">Nominal</th>
+                                        <th class="py-3 px-4 text-center">Status</th>
+                                        <th class="py-3 px-4 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-xs">
+                                    <tr v-for="w in withdrawals" :key="w.id">
+                                        <td class="py-3 px-4 font-mono font-bold">{{ w.withdrawal_number }}<div class="text-[10px] font-sans text-slate-400">{{ w.created_at }}</div></td>
+                                        <td class="py-3 px-4 text-slate-700">{{ w.bank_account || '-' }}</td>
+                                        <td class="py-3 px-4 text-right font-mono font-bold">{{ formatRupiah(w.amount) }}</td>
+                                        <td class="py-3 px-4 text-center uppercase text-[10px] font-bold">
+                                            <span :class="['px-2 py-0.5 rounded-full border', w.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : w.status === 'rejected' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200']">
+                                                {{ w.status }}
+                                            </span>
+                                        </td>
+                                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                                            <div v-if="canApproveWithdrawals && w.status === 'pending'" class="inline-flex gap-1.5">
+                                                <button type="button" @click="processWd(w.id, 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Setujui</button>
+                                                <button type="button" @click="processWd(w.id, 'rejected')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold">Tolak</button>
+                                            </div>
+                                            <span v-else class="text-slate-400 text-[11px]">{{ w.processed_at || 'Menunggu' }}</span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!withdrawals.length">
+                                        <td colspan="5" class="py-8 text-center text-slate-400">Belum ada riwayat penarikan saldo.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
