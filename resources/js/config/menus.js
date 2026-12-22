@@ -19,6 +19,7 @@ export const adminMenus = [
     { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document' },
     { label: 'Materi & Tugas (LMS)', route: 'academic.learning.index', icon: 'book-open' },
     { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
+    { label: 'Diagnostik & Node CBT', route: 'academic.cbt.diagnostics.index', icon: 'cog' },
     { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
     { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
     { label: 'Tagihan & SPP Massal', route: 'finance.bills.index', icon: 'credit-card' },

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CbtNodeSyncController;
 use App\Http\Controllers\Api\V1\IotAttendanceController;
 use App\Http\Controllers\Api\V1\MidtransWebhookController;
 use App\Http\Controllers\Api\V1\MobileController;
@@ -37,6 +38,13 @@ Route::prefix('v1')->group(function () {
     Route::middleware('throttle:iot-device')->group(function () {
         Route::post('/attendance/tap-rfid', [IotAttendanceController::class, 'tapRfid']);
         Route::get('/attendance/ping', [IotAttendanceController::class, 'ping']);
+    });
+
+    // Endpoint Sinkronisasi Node CBT Terpisah & Mode Semi-Offline LAN (gaya ANBK)
+    Route::prefix('cbt/sync')->middleware('throttle:60,1')->group(function () {
+        Route::post('/heartbeat', [CbtNodeSyncController::class, 'heartbeat'])->name('api.cbt.sync.heartbeat');
+        Route::post('/deploy-exam', [CbtNodeSyncController::class, 'deployExam'])->name('api.cbt.sync.deploy-exam');
+        Route::post('/pull-results', [CbtNodeSyncController::class, 'pullResults'])->name('api.cbt.sync.pull-results');
     });
 
     // Webhook notifikasi pembayaran Midtrans (verifikasi signature SHA-512 per tenant)

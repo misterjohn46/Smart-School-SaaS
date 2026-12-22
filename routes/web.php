@@ -10,6 +10,7 @@ use App\Http\Controllers\BukuIndukController;
 use App\Http\Controllers\CanteenController;
 use App\Http\Controllers\CashbookController;
 use App\Http\Controllers\CbtController;
+use App\Http\Controllers\CbtDiagnosticsController;
 use App\Http\Controllers\Central\InvoiceManagementController;
 use App\Http\Controllers\Central\PlanManagementController;
 use App\Http\Controllers\Central\SchoolRegistrationController;
@@ -199,6 +200,12 @@ Route::middleware(['auth'])->group(function () {
 | Master data akademik - Admin TU, Kepala Sekolah, Operator.
 */
 Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
+    // Diagnostik Server CBT, Node Terpisah & Mode Semi-Offline LAN (gaya ANBK)
+    Route::get('/academic/cbt/diagnostics', [CbtDiagnosticsController::class, 'index'])->name('academic.cbt.diagnostics.index');
+    Route::post('/academic/cbt/diagnostics/nodes', [CbtDiagnosticsController::class, 'storeNode'])->name('academic.cbt.diagnostics.nodes.store');
+    Route::post('/academic/cbt/diagnostics/nodes/{id}/rotate-token', [CbtDiagnosticsController::class, 'rotateNodeToken'])->name('academic.cbt.diagnostics.nodes.rotate');
+    Route::delete('/academic/cbt/diagnostics/nodes/{id}', [CbtDiagnosticsController::class, 'destroyNode'])->name('academic.cbt.diagnostics.nodes.destroy');
+    Route::post('/academic/cbt/diagnostics/cache-toolkit', [CbtDiagnosticsController::class, 'runCacheToolkit'])->name('academic.cbt.diagnostics.cache');
     // Langganan & Tagihan Sekolah (Self-Service Perpanjangan / Upgrade Paket)
     Route::get('/langganan', [SubscriptionController::class, 'index'])->name('subscription.index');
     Route::post('/langganan/invoices', [SubscriptionController::class, 'createInvoice'])->name('subscription.invoices.store');
@@ -363,8 +370,12 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::get('/academic/cbt/submissions/{id}', [CbtController::class, 'showSubmission'])->name('academic.cbt.submissions.show');
     Route::post('/academic/cbt/submissions/{id}/grade-essay', [CbtController::class, 'gradeEssay'])->name('academic.cbt.submissions.grade-essay');
     Route::get('/academic/cbt/template-docx', [CbtController::class, 'downloadDocxTemplate'])->name('academic.cbt.template-docx');
+    Route::get('/academic/cbt/template-xlsx', [CbtController::class, 'downloadXlsxTemplate'])->name('academic.cbt.template-xlsx');
     Route::get('/academic/cbt/banks/{id}/export-template', [CbtController::class, 'exportBankTemplate'])->name('academic.cbt.banks.export-template');
+    Route::get('/academic/cbt/banks/{id}/export-xlsx', [CbtController::class, 'exportBankXlsx'])->name('academic.cbt.banks.export-xlsx');
     Route::post('/academic/cbt/banks/{id}/import-questions', [CbtController::class, 'importQuestions'])->name('academic.cbt.banks.import-questions');
+    Route::get('/academic/cbt/exams/{id}/export-lan-package', [CbtController::class, 'exportLanPackage'])->name('academic.cbt.exams.export-lan-package');
+    Route::post('/academic/cbt/exams/{id}/import-lan-results', [CbtController::class, 'importLanResults'])->name('academic.cbt.exams.import-lan-results');
 
     // PPDB Penerimaan Peserta Didik Baru (Manajemen & Konversi Siswa Resmi)
     Route::get('/academic/ppdb', [PpdbController::class, 'adminIndex'])->name('academic.ppdb.index');

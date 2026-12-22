@@ -17,6 +17,7 @@ use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Rules\TenantExists;
 use App\Services\CbtDocxImporterService;
+use App\Services\SpreadsheetService;
 use App\Services\WebpImage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -1542,7 +1543,65 @@ class CbtController extends Controller
             }
         }
 
-        // 2. Jika berkas adalah CSV / Plain Text
+        // 2. Jika berkas adalah Excel (.xlsx)
+        if ($ext === 'xlsx') {
+            try {
+                $rows = app(SpreadsheetService::class)->parseRows($file, 500);
+                $imported = 0;
+
+                foreach ($rows as $row) {
+                    $questionText = trim((string) ($row['question_text'] ?? $row['pertanyaan'] ?? $row['soal'] ?? ''));
+                    if ($questionText === '') {
+                        continue;
+                    }
+
+                    $rawType = strtolower(trim((string) ($row['question_type'] ?? $row['tipe'] ?? 'multiple_choice')));
+                    $questionType = in_array($rawType, ['multiple_choice', 'essay', 'true_false', 'short_answer', 'matching'], true)
+                        ? $rawType
+                        : 'multiple_choice';
+
+                    $options = null;
+                    if ($questionType === 'multiple_choice') {
+                        $options = [];
+                        foreach (['A' => 'option_a', 'B' => 'option_b', 'C' => 'option_c', 'D' => 'option_d', 'E' => 'option_e'] as $key => $col) {
+                            $val = trim((string) ($row[$col] ?? $row['opsi_'.strtolower($key)] ?? ''));
+                            if ($val !== '') {
+                                $options[] = ['key' => $key, 'text' => $val];
+                            }
+                        }
+                        if ($options === []) {
+                            $options = null;
+                        }
+                    }
+
+                    $correctRaw = trim((string) ($row['correct_answer'] ?? $row['kunci'] ?? $row['kunci_jawaban'] ?? ''));
+                    $correctAnswer = $questionType === 'essay' || $correctRaw === ''
+                        ? null
+                        : ($questionType === 'short_answer' ? $correctRaw : strtoupper($correctRaw));
+                    $explanation = trim((string) ($row['explanation'] ?? $row['pembahasan'] ?? '')) ?: null;
+                    $weightRaw = $row['score_weight'] ?? $row['bobot'] ?? 10;
+                    $scoreWeight = max(1, (int) $weightRaw);
+
+                    $bank->questions()->create([
+                        'question_text' => $questionText,
+                        'question_type' => $questionType,
+                        'options' => $options,
+                        'correct_answer' => $correctAnswer,
+                        'explanation' => $explanation,
+                        'score_weight' => $scoreWeight,
+                    ]);
+                    $imported++;
+                }
+
+                $bank->update(['total_questions' => $bank->questions()->count()]);
+
+                return back()->with('success', "Berhasil mengimpor {$imported} butir soal dari Excel (.xlsx) ke Bank Soal '{$bank->title}'!");
+            } catch (\Throwable $e) {
+                return back()->withErrors(['file' => 'Gagal membaca berkas Excel (.xlsx): '.$e->getMessage()]);
+            }
+        }
+
+        // 3. Jika berkas adalah CSV / Plain Text
         $handle = fopen($file->getRealPath(), 'r');
         $header = fgetcsv($handle);
 
@@ -1598,6 +1657,190 @@ class CbtController extends Controller
         return response()->download($filePath, 'Template_Soal_CBT_Sekolah.docx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         ])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Unduh Template Impor Soal Excel (.xlsx)
+     */
+    public function downloadXlsxTemplate(SpreadsheetService $spreadsheet): StreamedResponse
+    {
+        $headers = [
+            'question_text',
+            'question_type',
+            'option_a',
+            'option_b',
+            'option_c',
+            'option_d',
+            'option_e',
+            'correct_answer',
+            'explanation',
+            'score_weight',
+        ];
+
+        $rows = [
+            ['Apa ibukota Provinsi Jawa Tengah?', 'multiple_choice', 'Bandung', 'Semarang', 'Surabaya', 'Yogyakarta', 'Solo', 'B', 'Semarang adalah ibukota Jawa Tengah.', '10'],
+            ['Air mendidih pada suhu 100 derajat Celsius pada tekanan 1 atm.', 'true_false', '', '', '', '', '', 'BENAR', 'Sifat fisik air murni.', '5'],
+            ['Jelaskan secara singkat siklus hidrologi!', 'essay', '', '', '', '', '', '', 'Rubrik penilaian esai guru.', '20'],
+        ];
+
+        return $spreadsheet->streamXlsxRows('Template_Soal_CBT.xlsx', $headers, $rows, 'Bank Soal');
+    }
+
+    /**
+     * Ekspor seluruh butir soal pada Bank Soal ke format Excel (.xlsx)
+     */
+    public function exportBankXlsx(string|int $id, SpreadsheetService $spreadsheet): StreamedResponse
+    {
+        $bank = $this->resolveBank($id)->load('questions');
+        $headers = [
+            'question_text',
+            'question_type',
+            'option_a',
+            'option_b',
+            'option_c',
+            'option_d',
+            'option_e',
+            'correct_answer',
+            'explanation',
+            'score_weight',
+        ];
+
+        $rows = [];
+        foreach ($bank->questions as $q) {
+            $optMap = [];
+            foreach ($q->options ?? [] as $opt) {
+                if (is_array($opt) && isset($opt['key'])) {
+                    $optMap[strtoupper((string) $opt['key'])] = (string) ($opt['text'] ?? '');
+                }
+            }
+            $rows[] = [
+                (string) $q->question_text,
+                (string) $q->question_type,
+                $optMap['A'] ?? '',
+                $optMap['B'] ?? '',
+                $optMap['C'] ?? '',
+                $optMap['D'] ?? '',
+                $optMap['E'] ?? '',
+                (string) ($q->correct_answer ?? ''),
+                (string) ($q->explanation ?? ''),
+                (int) $q->score_weight,
+            ];
+        }
+
+        $filename = 'Bank_Soal_'.Str::slug($bank->title).'.xlsx';
+
+        return $spreadsheet->streamXlsxRows($filename, $headers, $rows, 'Bank Soal');
+    }
+
+    /**
+     * Ekspor paket ujian JSON untuk Mode Semi-Offline LAN (gaya ANBK)
+     */
+    public function exportLanPackage(Request $request, string|int $id): StreamedResponse
+    {
+        $exam = $this->resolveExam($id)->load(['bank.subject', 'bank.questions', 'classroom']);
+        $this->authorizeExamMonitor($request, $exam);
+
+        $studentsQuery = StudentProfile::with('user')
+            ->where(function ($q): void {
+                $q->where('academic_status', 'active')->orWhereNull('academic_status');
+            })
+            ->orderBy('full_name');
+        if ($exam->classroom_id) {
+            $studentsQuery->where('classroom_id', $exam->classroom_id);
+        }
+
+        $package = [
+            'format' => 'smart-school-cbt-lan-v1',
+            'exported_at' => Carbon::now()->toIso8601String(),
+            'exam' => [
+                'id' => $exam->id,
+                'hashid' => $exam->hashid,
+                'title' => $exam->title,
+                'token' => $exam->token,
+                'subject' => $exam->bank?->subject?->name,
+                'classroom' => $exam->classroom?->name,
+                'duration_minutes' => (int) $exam->duration_minutes,
+                'passing_score' => (float) ($exam->bank?->passing_score ?? 75),
+                'randomize_questions' => (bool) $exam->randomize_questions,
+                'randomize_options' => (bool) $exam->randomize_options,
+            ],
+            'questions' => ($exam->bank?->questions ?? collect())->map(fn (CbtQuestion $q): array => [
+                'id' => $q->id,
+                'question_text' => $q->question_text,
+                'question_type' => $q->question_type,
+                'options' => $q->options,
+                'correct_answer' => $q->correct_answer,
+                'score_weight' => (int) $q->score_weight,
+            ])->values()->all(),
+            'participants' => $studentsQuery->get()->map(fn (StudentProfile $s): array => [
+                'student_profile_id' => $s->id,
+                'nisn' => $s->nisn,
+                'name' => $s->full_name ?: ($s->user?->name ?? 'Siswa'),
+            ])->values()->all(),
+        ];
+
+        $filename = 'Paket_ANBK_LAN_'.Str::slug($exam->title).'.json';
+
+        return response()->streamDownload(function () use ($package): void {
+            echo json_encode($package, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+        }, $filename, [
+            'Content-Type' => 'application/json; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Impor hasil ujian dari server Semi-Offline LAN (gaya ANBK) kembali ke server utama
+     */
+    public function importLanResults(Request $request, string|int $id): RedirectResponse
+    {
+        $exam = $this->resolveExam($id)->load(['bank.questions']);
+        $this->authorizeExamMonitor($request, $exam);
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:json,txt', 'max:10240'],
+        ]);
+
+        $raw = (string) file_get_contents((string) $request->file('file')->getRealPath());
+        $payload = json_decode($raw, true);
+
+        if (! is_array($payload) || ! isset($payload['results']) || ! is_array($payload['results'])) {
+            return back()->withErrors(['file' => 'Format file hasil LAN tidak valid. Pastikan berisi array "results".']);
+        }
+
+        $validStudents = StudentProfile::pluck('id')->all();
+        $validStudentMap = array_flip($validStudents);
+        $imported = 0;
+
+        foreach ($payload['results'] as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $studentId = (int) ($item['student_profile_id'] ?? 0);
+            if ($studentId <= 0 || ! isset($validStudentMap[$studentId])) {
+                continue;
+            }
+
+            $answers = is_array($item['answers'] ?? null) ? $item['answers'] : [];
+            $submission = CbtSubmission::firstOrCreate([
+                'cbt_exam_id' => $exam->id,
+                'student_profile_id' => $studentId,
+            ], [
+                'started_at' => Carbon::now(),
+                'status' => 'in_progress',
+                'answers' => $answers,
+                'violations_count' => (int) ($item['violations_count'] ?? 0),
+                'total_score' => 0,
+            ]);
+
+            if (isset($item['violations_count'])) {
+                $submission->violations_count = (int) $item['violations_count'];
+            }
+
+            $this->scoreSubmission($exam, $submission, $answers);
+            $imported++;
+        }
+
+        return back()->with('success', "Berhasil menyinkronkan {$imported} hasil ujian dari server Semi-Offline LAN.");
     }
 
     protected function resolveBank(string|int $id): CbtBank

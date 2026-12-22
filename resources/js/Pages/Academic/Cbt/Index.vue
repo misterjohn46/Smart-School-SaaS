@@ -607,6 +607,20 @@ const copyToClipboard = (text) => {
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2">
+                                <Link
+                                    v-if="!isTeacher"
+                                    :href="route('academic.cbt.diagnostics.index')"
+                                    class="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors"
+                                >
+                                    Diagnostik &amp; Node LAN
+                                </Link>
+                                <a
+                                    :href="route('academic.cbt.template-xlsx')"
+                                    download
+                                    class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors"
+                                >
+                                    Template Excel .XLSX
+                                </a>
                                 <a
                                     :href="route('academic.cbt.template-docx')"
                                     download
@@ -1246,12 +1260,26 @@ const copyToClipboard = (text) => {
                             class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
                         />
                         <div v-if="importForm.errors.file" class="text-rose-500 text-xs mt-1">{{ importForm.errors.file }}</div>
-                        <a v-if="selectedBankForImport"
-                            :href="route('academic.cbt.banks.export-template', selectedBankForImport.hashid || selectedBankForImport.id)"
-                            download
-                            class="mt-2 inline-block text-xs font-medium text-indigo-700 hover:underline">
-                            Unduh template CSV (opsional)
-                        </a>
+                        <div v-if="selectedBankForImport" class="mt-2 flex flex-wrap items-center gap-3">
+                            <a
+                                :href="route('academic.cbt.template-xlsx')"
+                                download
+                                class="inline-block text-xs font-semibold text-emerald-700 hover:underline">
+                                Unduh Template Excel (.xlsx)
+                            </a>
+                            <a
+                                :href="route('academic.cbt.banks.export-xlsx', selectedBankForImport.hashid || selectedBankForImport.id)"
+                                download
+                                class="inline-block text-xs font-semibold text-sky-700 hover:underline">
+                                Ekspor Soal (.xlsx)
+                            </a>
+                            <a
+                                :href="route('academic.cbt.banks.export-template', selectedBankForImport.hashid || selectedBankForImport.id)"
+                                download
+                                class="inline-block text-xs font-medium text-indigo-700 hover:underline">
+                                Unduh template CSV (opsional)
+                            </a>
+                        </div>
                     </div>
 
                     <div class="flex items-center justify-between pt-3 border-t border-slate-100">
