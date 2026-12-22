@@ -19,6 +19,7 @@ use App\Http\Controllers\Central\SchoolRegistrationController;
 use App\Http\Controllers\Central\TenantManagementController;
 use App\Http\Controllers\ClassroomAttendanceController;
 use App\Http\Controllers\ClassroomController;
+use App\Http\Controllers\CorrespondenceController;
 use App\Http\Controllers\CounselingSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
@@ -441,7 +442,20 @@ Route::middleware(['auth', $roleFrontOffice])->group(function () {
     Route::post('/front-office/guestbook/{id}/checkout', [GuestbookController::class, 'checkout'])->name('front-office.guestbook.checkout');
     Route::get('/front-office/guestbook/{id}/photo', [GuestbookController::class, 'photo'])->name('front-office.guestbook.photo');
     Route::delete('/front-office/guestbook/{id}', [GuestbookController::class, 'destroy'])->name('front-office.guestbook.destroy');
+
+    // Persuratan Digital & Disposisi
+    Route::get('/front-office/correspondence', [CorrespondenceController::class, 'index'])->name('front-office.correspondence.index');
+    Route::post('/front-office/correspondence', [CorrespondenceController::class, 'store'])->name('front-office.correspondence.store');
+    Route::get('/front-office/correspondence/export-pdf', [CorrespondenceController::class, 'exportAgendaPdf'])->name('front-office.correspondence.export-pdf');
+    Route::post('/front-office/correspondence/{id}/dispose', [CorrespondenceController::class, 'dispose'])->name('front-office.correspondence.dispose');
+    Route::post('/front-office/correspondence/{id}/approve', [CorrespondenceController::class, 'approve'])->name('front-office.correspondence.approve');
+    Route::get('/front-office/correspondence/{id}/pdf', [CorrespondenceController::class, 'exportSinglePdf'])->name('front-office.correspondence.pdf');
+    Route::get('/front-office/correspondence/{id}/attachment', [CorrespondenceController::class, 'attachment'])->name('front-office.correspondence.attachment');
+    Route::delete('/front-office/correspondence/{id}', [CorrespondenceController::class, 'destroy'])->name('front-office.correspondence.destroy');
 });
+
+// Verifikasi publik keaslian surat via kode / QR
+Route::get('/verifikasi-surat/{token}', [CorrespondenceController::class, 'verifyPublic'])->name('correspondence.verify');
 
 /*
 | Jurnal mengajar - Guru mengisi, Admin / Kepala Sekolah memverifikasi.

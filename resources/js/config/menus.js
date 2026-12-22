@@ -46,6 +46,7 @@ export const adminMenus = [
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
     { label: 'Perpustakaan Digital', route: 'library.index', icon: 'book-open' },
     { label: 'Buku Tamu Digital', route: 'front-office.guestbook.index', icon: 'id-card' },
+    { label: 'Persuratan Digital', route: 'front-office.correspondence.index', icon: 'document' },
     { isHeader: true, label: 'Master Data Akademik' },
     { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },
     { label: 'Program Keahlian (Jurusan)', route: 'academic.departments.index', icon: 'academic-cap' },
