@@ -202,6 +202,74 @@ class MobileController extends Controller
             ->header('Cache-Control', 'no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
+    /**
+     * Terbitkan tiket SSO sekali pakai (60 detik) agar APK Android dapat membuka
+     * halaman portal web terautentikasi (E-Raport, Perpustakaan, Kantin, LMS, dll).
+     */
+    public function portalTicket(Request $request): JsonResponse
+    {
+        $user = $this->mobileUser($request);
+        $role = $this->role($user);
+        abort_unless($role !== null, 403);
+
+        $target = (string) $request->input('target', 'home');
+        $allowedTargets = [
+            'home' => match ($role) {
+                'guru' => route('dashboard', absolute: false),
+                'siswa' => route('portal.student', absolute: false),
+                default => route('portal.parent', absolute: false),
+            },
+            'library' => route('portal.library.index', absolute: false),
+            'canteen' => route('canteen.index', absolute: false),
+            'wallet' => route('wallet.index', absolute: false),
+            'learning' => route('academic.learning.index', absolute: false),
+            'grades' => route('academic.grades.index', absolute: false),
+            'reports' => route('academic.reports.index', absolute: false),
+            'leave' => route('attendance.leave.index', absolute: false),
+            'meetings' => route('academic.meetings.index', absolute: false),
+            'attendance_recap' => route('attendance.recap.index', absolute: false),
+        ];
+
+        $redirectTo = $allowedTargets[$target] ?? $allowedTargets['home'];
+        $ticket = Str::random(64);
+        Cache::put($this->portalTicketKey($ticket), [
+            'user_id' => $user->id,
+            'redirect' => $redirectTo,
+        ], now()->addMinute());
+
+        return response()->json(['path' => route('mobile.portal.open', ['ticket' => $ticket], false)])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function openPortal(Request $request, string $ticket): RedirectResponse
+    {
+        $key = $this->portalTicketKey($ticket);
+        $lock = Cache::lock($key.':lock', 5);
+        abort_unless($lock->get(), 404);
+        try {
+            $payload = Cache::pull($key);
+        } finally {
+            $lock->release();
+        }
+        abort_unless(is_array($payload) && isset($payload['user_id'], $payload['redirect']), 404);
+        $user = User::findOrFail((int) $payload['user_id']);
+        abort_unless($user->is_active && ! $user->isLockedOut() && $user->hasVerifiedEmail() && $this->role($user) !== null, 403);
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        $redirect = (string) $payload['redirect'];
+        abort_unless(str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//'), 400);
+
+        return redirect($redirect)
+            ->header('Cache-Control', 'no-store')
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    private function portalTicketKey(string $ticket): string
+    {
+        return 'mobile-portal-ticket:'.hash('sha256', $ticket);
+    }
+
     private function role(User $user): ?string
     {
         foreach (['guru', 'siswa', 'orang_tua'] as $role) {

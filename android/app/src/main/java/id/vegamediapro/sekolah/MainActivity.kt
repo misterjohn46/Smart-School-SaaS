@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun SchoolApp() {
         var school by remember { mutableStateOf(savedSchool()) }
-        var token by remember { mutableStateOf<String?>(null) }
+        var token by remember { mutableStateOf(preferences.getString("auth_token", null)) }
         var home by remember { mutableStateOf<JSONObject?>(null) }
         var cbt by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf(false) }
@@ -94,7 +94,36 @@ class MainActivity : ComponentActivity() {
             home = null
             cbt = null
             tab = 0
+            preferences.edit().remove("auth_token").apply()
             CookieManager.getInstance().removeAllCookies(null)
+        }
+
+        // Pulihkan sesi login secara otomatis saat aplikasi dibuka ulang
+        LaunchedEffect(selectedSchool?.origin, token) {
+            val origin = selectedSchool?.origin ?: return@LaunchedEffect
+            val savedToken = token ?: return@LaunchedEffect
+            if (home != null || busy) return@LaunchedEffect
+            busy = true
+            try {
+                home = api.request(origin, "/api/v1/mobile/home", savedToken)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                clearSession()
+            } finally {
+                busy = false
+            }
+        }
+
+        fun openPortal(target: String, title: String) {
+            val origin = selectedSchool?.origin ?: return
+            val access = token ?: return
+            perform {
+                val ticket = api.request(origin, "/api/v1/mobile/portal-ticket", access, JSONObject().put("target", target))
+                val path = ticket.getString("path")
+                require(Regex("/mobile/portal/[A-Za-z0-9]{64}").matches(path))
+                startActivity(PortalWebActivity.createIntent(this@MainActivity, origin, origin + path, title))
+            }
         }
 
         fun checkIn() {
@@ -177,6 +206,7 @@ class MainActivity : ComponentActivity() {
                                 val login = api.request(selectedSchool.origin, "/api/v1/mobile/login", payload = credentials)
                                 val access = login.getString("token")
                                 val result = api.request(selectedSchool.origin, "/api/v1/mobile/home", access)
+                                preferences.edit().putString("auth_token", access).apply()
                                 token = access
                                 home = result
                             }
@@ -201,7 +231,7 @@ class MainActivity : ComponentActivity() {
                                 else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                             }, onJournal = { journalSchedule = it }, onRefresh = {
                                 perform { home = api.request(selectedSchool.origin, "/api/v1/mobile/home", token) }
-                            }) {
+                            }, openPortal = { target, title -> openPortal(target, title) }) {
                                 perform {
                                     val ticket = api.request(selectedSchool.origin, "/api/v1/mobile/cbt", token, JSONObject())
                                     val path = ticket.getString("path")

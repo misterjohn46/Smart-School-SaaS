@@ -11,8 +11,8 @@ android {
         applicationId = "id.vegamediapro.sekolah"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.0"
         val schoolDirectory = providers.gradleProperty("schoolDirectory")
             .orElse("https://sim.vegamediapro.web.id").get()
         require(schoolDirectory.matches(Regex("https://[a-zA-Z0-9.-]+")))
@@ -36,4 +36,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
 }

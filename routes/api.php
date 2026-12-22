@@ -30,6 +30,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/mobile/attendance', [MobileController::class, 'checkIn'])->middleware('throttle:10,1');
         Route::post('/mobile/journals', [MobileController::class, 'journal'])->middleware('throttle:20,1');
         Route::post('/mobile/cbt', [MobileController::class, 'cbtTicket'])->middleware('throttle:10,1');
+        Route::post('/mobile/portal-ticket', [MobileController::class, 'portalTicket'])->middleware('throttle:20,1');
     });
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:api-register');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:api-login');

@@ -124,6 +124,8 @@ Route::post('/buku-tamu/checkout', [GuestbookController::class, 'kioskCheckout']
 
 Route::get('/mobile/cbt/{ticket}', [MobileController::class, 'openCbt'])
     ->where('ticket', '[A-Za-z0-9]{64}')->middleware('throttle:20,1')->name('mobile.cbt.open');
+Route::get('/mobile/portal/{ticket}', [MobileController::class, 'openPortal'])
+    ->where('ticket', '[A-Za-z0-9]{64}')->middleware('throttle:30,1')->name('mobile.portal.open');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])

@@ -22,5 +22,9 @@
             android:screenOrientation="portrait"
             android:supportsPictureInPicture="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".PortalWebActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>
