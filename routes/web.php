@@ -25,6 +25,7 @@ use App\Http\Controllers\GradeController;
 use App\Http\Controllers\GuestbookController;
 use App\Http\Controllers\KtsController;
 use App\Http\Controllers\LearningController;
+use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MeetingController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PpdbController;
@@ -178,6 +179,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/portal/cbt/{id}/violation', [CbtController::class, 'recordViolation'])->name('portal.cbt.violation');
     Route::post('/portal/cbt/{id}/finish', [CbtController::class, 'finishExam'])->name('portal.cbt.finish');
     Route::get('/portal/cbt/{id}/result', [CbtController::class, 'examResult'])->name('portal.cbt.result');
+
+    // Perpustakaan Digital (Katalog & Pembaca E-Book PDF untuk semua user login termasuk siswa)
+    Route::get('/portal/library', [LibraryController::class, 'studentCatalog'])->name('portal.library.index');
+    Route::get('/library/ebooks/{hashId}', [LibraryController::class, 'ebook'])->name('library.ebook');
 
     // Unggah bukti transfer bank. Siswa/orang tua hanya untuk tagihan sendiri
     // (diverifikasi di controller); petugas keuangan boleh atas nama siswa lain.
@@ -543,6 +548,22 @@ Route::middleware(['auth', $roleCanteenVendor])->group(function () {
     Route::post('/canteen/menus', [CanteenController::class, 'storeMenu'])->name('canteen.menus.store');
     Route::put('/canteen/menus/{id}', [CanteenController::class, 'updateMenu'])->name('canteen.menus.update');
     Route::delete('/canteen/menus/{id}', [CanteenController::class, 'destroyMenu'])->name('canteen.menus.destroy');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Perpustakaan Digital (Katalog Buku Fisik, Sirkulasi RFID & E-Book PDF)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', $roleFrontOffice])->group(function () {
+    Route::get('/library', [LibraryController::class, 'index'])->name('library.index');
+    Route::get('/library/export-csv', [LibraryController::class, 'exportCsv'])->name('library.export-csv');
+    Route::post('/library/rfid/lookup', [LibraryController::class, 'lookupRfid'])->name('library.rfid.lookup');
+    Route::post('/library/loans/borrow', [LibraryController::class, 'borrowBook'])->name('library.loans.borrow');
+    Route::post('/library/loans/{id}/return', [LibraryController::class, 'returnBook'])->name('library.loans.return');
+    Route::post('/library/books', [LibraryController::class, 'storeBook'])->name('library.books.store');
+    Route::put('/library/books/{id}', [LibraryController::class, 'updateBook'])->name('library.books.update');
+    Route::delete('/library/books/{id}', [LibraryController::class, 'destroyBook'])->name('library.books.destroy');
 });
 
 Route::middleware('auth')->group(function () {

@@ -42,6 +42,7 @@ export const adminMenus = [
     { label: 'Integrasi WA & Payment', route: 'settings.integrations.index', icon: 'cog' },
     { label: 'Langganan & Kuota', route: 'subscription.index', icon: 'credit-card' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
+    { label: 'Perpustakaan Digital', route: 'library.index', icon: 'book-open' },
     { label: 'Buku Tamu Digital', route: 'front-office.guestbook.index', icon: 'id-card' },
     { isHeader: true, label: 'Master Data Akademik' },
     { label: 'Tahun Ajaran & Semester', route: 'academic.academic-years.index', icon: 'calendar' },
