@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ResolvesSchoolIdentity;
 use App\Models\AcademicYear;
 use App\Models\Classroom;
+use App\Models\CurriculumOutcome;
+use App\Models\ExtracurricularMember;
 use App\Models\StudentGrade;
 use App\Models\StudentProfile;
 use App\Models\StudentReportRemark;
@@ -24,6 +27,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AcademicReportController extends Controller
 {
+    use ResolvesSchoolIdentity;
+
     /**
      * Tampilkan Halaman Leger Nilai & Buku Rapor Siswa
      */
@@ -289,6 +294,13 @@ class AcademicReportController extends Controller
             : (AcademicYear::where('is_active', true)->firstOrFail());
 
         $subjects = Subject::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'kkm']);
+        $phase = CurriculumOutcome::phaseFromGradeLevel($student->classroom?->gradeLevel?->level_numeric);
+
+        $outcomesBySubject = CurriculumOutcome::with('learningObjectives')
+            ->where('is_active', true)
+            ->whereIn('subject_id', $subjects->pluck('id'))
+            ->get()
+            ->groupBy('subject_id');
 
         $grades = StudentGrade::where('academic_year_id', $academicYear->id)
             ->where('student_profile_id', $student->id)
@@ -315,6 +327,14 @@ class AcademicReportController extends Controller
                 $passedCount++;
             }
 
+            $description = $this->buildCompetencyDescription(
+                $subject->name,
+                $overall,
+                (int) $subject->kkm,
+                $outcomesBySubject->get($subject->id) ?? collect(),
+                $phase
+            );
+
             $rows[] = [
                 'code' => $subject->code,
                 'name' => $subject->name,
@@ -326,6 +346,7 @@ class AcademicReportController extends Controller
                 'overall' => $overall,
                 'letter' => $grade->letter_grade,
                 'is_passed' => (bool) $grade->is_passed,
+                'competency_description' => $description,
             ];
         }
 
@@ -333,20 +354,89 @@ class AcademicReportController extends Controller
             ->where('student_profile_id', $student->id)
             ->first();
 
+        // Gabungkan data dari modul Ekstrakurikuler dengan data lama di remark.extracurriculars
+        $enrolledExtracurriculars = ExtracurricularMember::with('extracurricular')
+            ->where('student_profile_id', $student->id)
+            ->where(function ($q) use ($academicYear): void {
+                $q->where('academic_year_id', $academicYear->id)
+                    ->orWhereNull('academic_year_id');
+            })
+            ->get()
+            ->map(fn (ExtracurricularMember $m): array => [
+                'name' => $m->extracurricular?->name ?? 'Ekstrakurikuler',
+                'predicate' => $m->predicate,
+                'notes' => $m->notes,
+            ])
+            ->values()
+            ->all();
+
+        $extracurriculars = $enrolledExtracurriculars !== []
+            ? $enrolledExtracurriculars
+            : (is_array($remark?->extracurriculars) ? $remark->extracurriculars : []);
+
+        $schoolInfo = $this->resolveSchoolIdentity($request->user());
+
         $pdf = Pdf::loadView('pdf.report-card', [
             'student' => $student,
             'academicYear' => $academicYear,
+            'phase' => $phase,
             'rows' => $rows,
             'average' => $scoredCount > 0 ? round($totalScore / $scoredCount, 2) : 0.0,
             'scoredCount' => $scoredCount,
             'passedCount' => $passedCount,
             'remark' => $remark,
-            'schoolName' => tenancy()->initialized ? (string) tenant()->school_name : config('app.name'),
+            'extracurriculars' => $extracurriculars,
+            'schoolInfo' => $schoolInfo,
+            'schoolName' => $schoolInfo['name'],
             'printedAt' => now(),
         ])->setPaper('a4', 'portrait');
 
         $fileName = 'e-raport-'.str($student->nisn ?: $student->id)->slug().'-'.$academicYear->id.'.pdf';
 
         return $pdf->stream($fileName);
+    }
+
+    /**
+     * Hasilkan deskripsi otomatis Capaian Pembelajaran (Kurikulum Merdeka) per mata pelajaran.
+     *
+     * @param  Collection<int, CurriculumOutcome>  $outcomes
+     */
+    private function buildCompetencyDescription(
+        string $subjectName,
+        float $score,
+        int $kkm,
+        Collection $outcomes,
+        string $phase
+    ): string {
+        $phaseMatches = $outcomes->filter(fn (CurriculumOutcome $o): bool => strtoupper((string) $o->phase) === strtoupper($phase));
+        $chosen = $phaseMatches->first() ?? $outcomes->first();
+
+        $focusText = '';
+        if ($chosen) {
+            $tpDescriptions = $chosen->learningObjectives
+                ->pluck('description')
+                ->filter()
+                ->map(fn (string $d): string => Str::limit(trim($d), 90))
+                ->take(2)
+                ->values()
+                ->all();
+
+            if ($tpDescriptions !== []) {
+                $focusText = implode(' serta ', $tpDescriptions);
+            } else {
+                $focusText = Str::limit(trim((string) ($chosen->description ?: $chosen->element)), 140);
+            }
+        }
+
+        if ($focusText === '') {
+            $focusText = "materi esensial {$subjectName}";
+        }
+
+        return match (true) {
+            $score >= 90 => "Menunjukkan penguasaan sangat baik dalam {$focusText}.",
+            $score >= 80 => "Menunjukkan penguasaan baik dalam {$focusText}.",
+            $score >= $kkm => "Menunjukkan penguasaan cukup dalam {$focusText}, perlu penguatan berkala.",
+            default => "Perlu bimbingan dan pendampingan lebih lanjut dalam {$focusText}.",
+        };
     }
 }

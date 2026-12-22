@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\MobileController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceRecapController;
 use App\Http\Controllers\AttendanceSettingController;
+use App\Http\Controllers\Auth\ParentOtpController;
 use App\Http\Controllers\BukuIndukController;
 use App\Http\Controllers\CanteenController;
 use App\Http\Controllers\CashbookController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\ClassroomController;
 use App\Http\Controllers\CounselingSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\ExtracurricularController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\GuestbookController;
@@ -340,6 +342,14 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::get('/academic/reports', [AcademicReportController::class, 'index'])->name('academic.reports.index');
     Route::get('/academic/reports/export', [AcademicReportController::class, 'export'])->name('academic.reports.export');
     Route::post('/academic/reports/remarks', [AcademicReportController::class, 'storeRemark'])->name('academic.reports.remarks.store');
+
+    // Modul Ekstrakurikuler & Integrasi e-Raport
+    Route::get('/academic/extracurriculars', [ExtracurricularController::class, 'index'])->name('academic.extracurriculars.index');
+    Route::post('/academic/extracurriculars', [ExtracurricularController::class, 'store'])->name('academic.extracurriculars.store');
+    Route::put('/academic/extracurriculars/{id}', [ExtracurricularController::class, 'update'])->name('academic.extracurriculars.update');
+    Route::delete('/academic/extracurriculars/{id}', [ExtracurricularController::class, 'destroy'])->name('academic.extracurriculars.destroy');
+    Route::post('/academic/extracurriculars/members', [ExtracurricularController::class, 'storeMember'])->name('academic.extracurriculars.members.store');
+    Route::delete('/academic/extracurriculars/members/{id}', [ExtracurricularController::class, 'destroyMember'])->name('academic.extracurriculars.members.destroy');
     Route::get('/academic/reports/{hashId}/pdf', [AcademicReportController::class, 'printReportCard'])->name('academic.reports.pdf');
 
     // Presensi Kelas & Absensi Siswa per Jam Pelajaran
@@ -594,3 +604,10 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('central')->name('centra
 });
 
 require __DIR__.'/auth.php';
+
+// Verifikasi OTP WhatsApp sebagai faktor kedua login orang tua (Starsender)
+Route::middleware('guest')->group(function () {
+    Route::get('/auth/parent-otp', [ParentOtpController::class, 'show'])->name('parent-otp.show');
+    Route::post('/auth/parent-otp/verify', [ParentOtpController::class, 'verify'])->middleware('throttle:10,1')->name('parent-otp.verify');
+    Route::post('/auth/parent-otp/resend', [ParentOtpController::class, 'resend'])->middleware('throttle:3,1')->name('parent-otp.resend');
+});

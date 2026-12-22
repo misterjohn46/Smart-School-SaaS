@@ -31,11 +31,11 @@
 </head>
 <body>
     <div class="kop">
-        <h1>{{ $schoolName }}</h1>
-        <p>Laporan Hasil Belajar Peserta Didik</p>
+        <h1>{{ $schoolInfo['name'] ?? $schoolName }}</h1>
+        <p>NPSN: {{ $schoolInfo['npsn'] ?? '-' }} &bull; {{ $schoolInfo['address'] ?? 'Laporan Hasil Belajar Peserta Didik' }}</p>
     </div>
 
-    <p class="judul">Rapor Semester {{ ucfirst($academicYear->semester) }} — Tahun Ajaran {{ $academicYear->name }}</p>
+    <p class="judul">Rapor Semester {{ ucfirst($academicYear->semester) }} — Tahun Ajaran {{ $academicYear->name }} (Fase {{ $phase ?? '-' }})</p>
 
     <table class="identitas">
         <tr>
@@ -69,6 +69,7 @@
                 <th style="width:9%">Nilai Akhir</th>
                 <th style="width:8%">Predikat</th>
                 <th style="width:11%">Ketuntasan</th>
+                <th style="width:28%">Capaian Kompetensi</th>
             </tr>
         </thead>
         <tbody>
@@ -86,10 +87,11 @@
                     <td class="c {{ $row['is_passed'] ? 'badge-tuntas' : 'badge-remedial' }}">
                         {{ $row['is_passed'] ? 'Tuntas' : 'Remedial' }}
                     </td>
+                    <td style="font-size:8px; line-height:1.3;">{{ $row['competency_description'] ?? '-' }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td class="c" colspan="10" style="padding:14px; color:#94a3b8">
+                    <td class="c" colspan="11" style="padding:14px; color:#94a3b8">
                         Belum ada nilai yang diinput untuk tahun ajaran ini.
                     </td>
                 </tr>
@@ -100,7 +102,7 @@
                 <tr>
                     <td class="c" colspan="7">Rata-rata Nilai Akhir</td>
                     <td class="c">{{ number_format($average, 2) }}</td>
-                    <td class="c" colspan="2">{{ $passedCount }} / {{ $scoredCount }} mapel tuntas</td>
+                    <td class="c" colspan="3">{{ $passedCount }} / {{ $scoredCount }} mapel tuntas</td>
                 </tr>
             </tfoot>
         @endif
@@ -117,14 +119,16 @@
         </table>
     </div>
 
-    @if ($remark?->extracurriculars)
+    @php $eskulList = $extracurriculars ?? ($remark?->extracurriculars ?? []); @endphp
+    @if (! empty($eskulList))
         <div class="blok">
             <h3>Ekstrakurikuler</h3>
-            @foreach ((array) $remark->extracurriculars as $eskul)
+            @foreach ((array) $eskulList as $eskul)
                 <div>&bull;
                     @if (is_array($eskul))
-                        {{ $eskul['name'] ?? '-' }}
+                        <strong>{{ $eskul['name'] ?? '-' }}</strong>
                         @isset($eskul['predicate']) — {{ $eskul['predicate'] }} @endisset
+                        @if (! empty($eskul['notes'])) ({{ $eskul['notes'] }}) @endif
                     @else
                         {{ $eskul }}
                     @endif

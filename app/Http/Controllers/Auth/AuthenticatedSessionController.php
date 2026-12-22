@@ -55,8 +55,12 @@ class AuthenticatedSessionController extends Controller
             return redirect()->intended(route('portal.student', absolute: false));
         }
 
-        // 3. Orang Tua / Wali -> Portal Orang Tua
+        // 3. Orang Tua / Wali -> Verifikasi OTP WA (bila Starsender aktif & no WA ada) -> Portal Orang Tua
         if ($user && $user->hasRole(RoleName::Parent->value)) {
+            if (ParentOtpController::initiateIfEligible($request, $user)) {
+                return redirect()->route('parent-otp.show');
+            }
+
             return redirect()->intended(route('portal.parent', absolute: false));
         }
 
