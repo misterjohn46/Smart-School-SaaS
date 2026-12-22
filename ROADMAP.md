@@ -74,7 +74,7 @@
 - [x] **Dashboard Diagnostik Server CBT** (RAM, latensi DB, disk, OPcache, kalkulator kapasitas, cache toolkit)
 - [x] **Node CBT & Semi-Offline LAN API** (`heartbeat`, `deploy-exam`, `pull-results`, export/import paket JSON gaya ANBK)
 - [ ] Aplikasi Node CBT LAN standalone (opsional, untuk ujian 100% offline di PC lab)
-- [ ] Aplikasi Android Exambrowser (Exambro APK kiosk lockdown + `FLAG_SECURE`)
+- [x] Aplikasi Android Exambrowser (`ExamLockActivity.kt`: kiosk lockdown `startLockTask()`, `FLAG_SECURE`, immersive fullscreen, blokir Back/copy-paste/split-screen/PiP)
 
 ### [Fase 7] Layanan Pendukung & Sistem Maintenance
 - [x] **Bimbingan Konseling (BK):** pelanggaran, poin, SP-1/2/3 PDF, **sesi konseling (individu/kelompok/karir) & asesmen minat bakat RIASEC PDF**

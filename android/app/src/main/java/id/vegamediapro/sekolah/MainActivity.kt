@@ -19,6 +19,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -34,11 +39,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.coroutines.resume
 
 class MainActivity : ComponentActivity() {
@@ -119,31 +121,30 @@ class MainActivity : ComponentActivity() {
         val schoolColor = runCatching {
             Color(android.graphics.Color.parseColor(selectedSchool?.color ?: "#5B3DAD"))
         }.getOrDefault(Color(0xFF5B3DAD))
-        val textColor = if (android.graphics.Color.luminance(android.graphics.Color.argb(
-                255, (schoolColor.red * 255).toInt(), (schoolColor.green * 255).toInt(), (schoolColor.blue * 255).toInt()
-            )) > 0.35f) Color(0xFF16131B) else Color.White
+        val textColor = if (schoolColor.luminance() > 0.18f) Color.Black else Color.White
         MaterialTheme(colorScheme = lightColorScheme(primary = schoolColor, onPrimary = textColor, background = Color(0xFFFFFBF6))) {
             val cbtUrl = cbt
             if (cbtUrl != null && selectedSchool != null) {
-                BackHandler { cbt = null }
-                Scaffold(topBar = {
-                    Surface {
-                        TextButton(onClick = { cbt = null }, modifier = Modifier.statusBarsPadding()) { Text("Kembali ke aplikasi") }
-                    }
-                }) { padding ->
-                    CbtWebView(selectedSchool.origin, cbtUrl, Modifier.padding(padding))
+                LaunchedEffect(cbtUrl) {
+                    startActivity(ExamLockActivity.createIntent(this@MainActivity, selectedSchool.origin, cbtUrl, selectedSchool.name))
+                    cbt = null
                 }
                 return@MaterialTheme
             }
 
             Scaffold(bottomBar = {
                 if (currentHome != null) {
-                    NavigationBar {
+                    NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
                         listOf("Beranda", "Menu", "Profil").forEachIndexed { index, label ->
                             NavigationBarItem(
                                 selected = tab == index,
                                 onClick = { tab = index },
-                                icon = { Text(listOf("⌂", "▦", "●")[index]) },
+                                icon = { Icon(listOf(Icons.Filled.Home, Icons.Filled.Menu, Icons.Filled.Person)[index], null) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = Color(0xFFFFE4DB),
+                                    selectedIconColor = Color(0xFF9B3626),
+                                    selectedTextColor = Color(0xFF9B3626),
+                                ),
                                 label = { Text(label) },
                             )
                         }
@@ -157,7 +158,7 @@ class MainActivity : ComponentActivity() {
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                    logo?.let { Image(it.asImageBitmap(), "Logo sekolah", Modifier.size(54.dp)) }
+                    if (currentHome == null) logo?.let { Image(it.asImageBitmap(), "Logo sekolah", Modifier.size(54.dp)) }
                     when {
                         selectedSchool == null -> SchoolPicker(busy) { code ->
                             perform {
@@ -194,11 +195,13 @@ class MainActivity : ComponentActivity() {
                             }) { Text("Keluar") }
                         }
                         else -> {
-                            RoleHome(currentHome, selectedSchool.name, tab == 1, busy, onCheckIn = {
+                            CampusHome(currentHome, selectedSchool.name, logo?.asImageBitmap(), tab == 1, busy, onCheckIn = {
                                 if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION)
                                     == PackageManager.PERMISSION_GRANTED) checkIn()
                                 else locationPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                            }, onJournal = { journalSchedule = it }) {
+                            }, onJournal = { journalSchedule = it }, onRefresh = {
+                                perform { home = api.request(selectedSchool.origin, "/api/v1/mobile/home", token) }
+                            }) {
                                 perform {
                                     val ticket = api.request(selectedSchool.origin, "/api/v1/mobile/cbt", token, JSONObject())
                                     val path = ticket.getString("path")
@@ -208,9 +211,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                            TextButton(enabled = !busy, onClick = {
-                                perform { home = api.request(selectedSchool.origin, "/api/v1/mobile/home", token) }
-                            }) { Text("Muat ulang data") }
                         }
                     }
                 }
@@ -289,72 +289,6 @@ private fun LoginScreen(school: School, busy: Boolean, changeSchool: () -> Unit,
     TextButton(enabled = !busy, onClick = changeSchool) { Text("Ganti sekolah") }
 }
 
-@Composable
-private fun RoleHome(home: JSONObject, school: String, menu: Boolean, busy: Boolean, onCheckIn: () -> Unit, onJournal: (JSONObject) -> Unit, openCbt: () -> Unit) {
-    val role = home.optString("role")
-    val roleName = when (role) {
-        "guru" -> "Guru"
-        "siswa" -> "Siswa"
-        else -> "Orang Tua"
-    }
-    Title(if (menu) "Menu $roleName" else "Beranda $roleName", school)
-    Text(home.optString("name"), style = MaterialTheme.typography.titleLarge)
-    if (role == "orang_tua") {
-        val children = home.items("children")
-        var childIndex by remember { mutableIntStateOf(0) }
-        var expanded by remember { mutableStateOf(false) }
-        val child = children.getOrNull(childIndex) ?: children.firstOrNull()
-        if (child == null) {
-            Text("Belum ada data anak yang terhubung.")
-        } else {
-            Box {
-                OutlinedButton(onClick = { expanded = true }) { Text(child.optString("name") + " · " + child.optString("classroom", "")) }
-                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                    children.forEachIndexed { index, item ->
-                        DropdownMenuItem(text = { Text(item.optString("name")) }, onClick = { childIndex = index; expanded = false })
-                    }
-                }
-            }
-            Tile("Kehadiran hari ini", Color(0xFFCEF3DD)) { Text(child.optString("attendance")) }
-            Tile("Tagihan sekolah", Color(0xFFFFE3A6)) {
-                val bills = child.items("bills")
-                if (bills.isEmpty()) Text("Tidak ada tagihan tertunggak")
-                bills.forEach { bill ->
-                    val amount = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("id-ID"))
-                        .format(bill.optDouble("remaining", 0.0))
-                    Text("${bill.optString("title")} · $amount")
-                }
-            }
-        }
-        return
-    }
-    if (role == "siswa") {
-        Tile("Kartu Pelajar Digital", Color(0xFFE4D8FF)) {
-            Text(home.optString("name"))
-            Text(listOfNotNull(home.stringOrNull("classroom"), home.stringOrNull("nisn")).joinToString(" · "))
-        }
-        Button(onClick = openCbt, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Buka CBT") }
-    }
-    Tile("Presensi hari ini", Color(0xFFCEF3DD)) {
-        Text(home.optString("attendance"))
-        if (role == "guru") Button(onClick = onCheckIn, enabled = !busy) { Text("Presensi GPS") }
-    }
-    Tile("Jadwal hari ini", Color(0xFFFFDAD5)) {
-        val schedule = home.items("schedule")
-        if (schedule.isEmpty()) Text("Belum ada jadwal hari ini.")
-        schedule.forEach { lesson ->
-            Text("${lesson.optString("time")} · ${lesson.optString("subject")} · ${lesson.optString("classroom")}")
-            if (role == "guru") TextButton(onClick = { onJournal(lesson) }, enabled = !busy) { Text("Isi jurnal") }
-        }
-    }
-    if (role == "guru") {
-        Tile("Jurnal mengajar terbaru", Color(0xFFD4ECFF)) {
-            val journals = home.items("journals")
-            if (journals.isEmpty()) Text("Belum ada jurnal mengajar.")
-            journals.forEach { journal -> Text("${journal.optString("date")} · ${journal.optString("title")}") }
-        }
-    }
-}
 
 @Composable
 private fun JournalDialog(lesson: JSONObject, busy: Boolean, error: String?, close: () -> Unit, save: (JSONObject) -> Unit) {
@@ -388,15 +322,6 @@ private fun Title(title: String, subtitle: String) {
     Text(subtitle, style = MaterialTheme.typography.bodyMedium)
 }
 
-@Composable
-private fun Tile(title: String, tint: Color, content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = tint, contentColor = Color(0xFF211B30))) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            content()
-        }
-    }
-}
 
 @Composable
 private fun CbtWebView(origin: String, url: String, modifier: Modifier) {
@@ -419,9 +344,4 @@ private fun CbtWebView(origin: String, url: String, modifier: Modifier) {
         },
         onRelease = { it.stopLoading(); it.destroy() },
     )
-}
-
-private fun JSONObject.items(key: String): List<JSONObject> {
-    val array = optJSONArray(key) ?: JSONArray()
-    return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
 }
