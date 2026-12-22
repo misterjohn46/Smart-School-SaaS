@@ -13,6 +13,7 @@ use App\Http\Controllers\CashbookController;
 use App\Http\Controllers\CbtController;
 use App\Http\Controllers\CbtDiagnosticsController;
 use App\Http\Controllers\Central\InvoiceManagementController;
+use App\Http\Controllers\Central\MaintenanceController;
 use App\Http\Controllers\Central\PlanManagementController;
 use App\Http\Controllers\Central\SchoolRegistrationController;
 use App\Http\Controllers\Central\TenantManagementController;
@@ -601,6 +602,14 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('central')->name('centra
     Route::post('/invoices/{id}/mark-paid', [InvoiceManagementController::class, 'markPaid'])->name('invoices.mark-paid');
     Route::post('/invoices/{id}/reject', [InvoiceManagementController::class, 'reject'])->name('invoices.reject');
     Route::get('/invoices/{id}/proof', [InvoiceManagementController::class, 'proof'])->name('invoices.proof');
+
+    // Sistem & Maintenance (Backup Database, Web Installer Wizard, Verifikasi DNS & Auto-SSL)
+    Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
+    Route::post('/maintenance/backups', [MaintenanceController::class, 'createBackup'])->name('maintenance.backups.store');
+    Route::get('/maintenance/backups/{filename}', [MaintenanceController::class, 'downloadBackup'])->name('maintenance.backups.download');
+    Route::delete('/maintenance/backups/{filename}', [MaintenanceController::class, 'deleteBackup'])->name('maintenance.backups.destroy');
+    Route::post('/maintenance/installer', [MaintenanceController::class, 'runInstallerAction'])->name('maintenance.installer.action');
+    Route::post('/maintenance/domains/verify', [MaintenanceController::class, 'verifyDomain'])->name('maintenance.domains.verify');
 });
 
 require __DIR__.'/auth.php';

@@ -11,3 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('saas:check-subscriptions')
     ->dailyAt('08:00')
     ->withoutOverlapping();
+
+Schedule::command('db:backup --keep=14')
+    ->dailyAt('02:00')
+    ->withoutOverlapping();
