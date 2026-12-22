@@ -30,6 +30,7 @@ export const adminMenus = [
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
     { label: 'Rekap & Cetak Absen', route: 'attendance.recap.index', icon: 'clipboard-check' },
     { label: 'Tata Tertib & BK', route: 'counseling.violations.index', icon: 'clipboard-check' },
+    { label: 'Sesi Konseling & Bakat', route: 'counseling.sessions.index', icon: 'users' },
     { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },
     { label: 'Radius GPS & Shift', route: 'attendance.settings.index', icon: 'location' },
     { label: 'Presensi GPS & AI', route: 'attendance.gps.index', icon: 'location' },

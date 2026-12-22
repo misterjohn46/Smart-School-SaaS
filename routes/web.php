@@ -17,6 +17,7 @@ use App\Http\Controllers\Central\SchoolRegistrationController;
 use App\Http\Controllers\Central\TenantManagementController;
 use App\Http\Controllers\ClassroomAttendanceController;
 use App\Http\Controllers\ClassroomController;
+use App\Http\Controllers\CounselingSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\FinanceController;
@@ -465,6 +466,17 @@ Route::middleware(['auth', $roleCounseling])->group(function () {
     Route::post('/counseling/categories', [StudentViolationController::class, 'storeCategory'])->name('counseling.categories.store');
     Route::put('/counseling/categories/{id}', [StudentViolationController::class, 'updateCategory'])->name('counseling.categories.update');
     Route::delete('/counseling/categories/{id}', [StudentViolationController::class, 'destroyCategory'])->name('counseling.categories.destroy');
+
+    // Sesi Konseling (Individu / Kelompok / Karir) & Asesmen Minat Bakat
+    Route::get('/counseling/sessions', [CounselingSessionController::class, 'index'])->name('counseling.sessions.index');
+    Route::post('/counseling/sessions', [CounselingSessionController::class, 'storeSession'])->name('counseling.sessions.store');
+    Route::put('/counseling/sessions/{id}', [CounselingSessionController::class, 'updateSession'])->name('counseling.sessions.update');
+    Route::delete('/counseling/sessions/{id}', [CounselingSessionController::class, 'destroySession'])->name('counseling.sessions.destroy');
+    Route::get('/counseling/sessions/{id}/pdf', [CounselingSessionController::class, 'exportSessionPdf'])->name('counseling.sessions.pdf');
+    Route::post('/counseling/assessments', [CounselingSessionController::class, 'storeAssessment'])->name('counseling.assessments.store');
+    Route::put('/counseling/assessments/{id}', [CounselingSessionController::class, 'updateAssessment'])->name('counseling.assessments.update');
+    Route::delete('/counseling/assessments/{id}', [CounselingSessionController::class, 'destroyAssessment'])->name('counseling.assessments.destroy');
+    Route::get('/counseling/assessments/{id}/pdf', [CounselingSessionController::class, 'exportAssessmentPdf'])->name('counseling.assessments.pdf');
 });
 
 /*
