@@ -24,6 +24,7 @@ use App\Http\Controllers\CounselingSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ExtracurricularController;
+use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\GuestbookController;
@@ -462,6 +463,17 @@ Route::middleware(['auth', $roleFrontOffice])->group(function () {
     Route::get('/front-office/correspondence/{id}/pdf', [CorrespondenceController::class, 'exportSinglePdf'])->name('front-office.correspondence.pdf');
     Route::get('/front-office/correspondence/{id}/attachment', [CorrespondenceController::class, 'attachment'])->name('front-office.correspondence.attachment');
     Route::delete('/front-office/correspondence/{id}', [CorrespondenceController::class, 'destroy'])->name('front-office.correspondence.destroy');
+
+    // Sarpras / Inventaris & Peminjaman Ruang
+    Route::get('/front-office/facilities', [FacilityController::class, 'index'])->name('front-office.facilities.index');
+    Route::get('/front-office/facilities/export-pdf', [FacilityController::class, 'exportPdf'])->name('front-office.facilities.export-pdf');
+    Route::post('/front-office/facilities/assets', [FacilityController::class, 'storeAsset'])->name('front-office.facilities.assets.store');
+    Route::put('/front-office/facilities/assets/{id}', [FacilityController::class, 'updateAsset'])->name('front-office.facilities.assets.update');
+    Route::delete('/front-office/facilities/assets/{id}', [FacilityController::class, 'destroyAsset'])->name('front-office.facilities.assets.destroy');
+    Route::post('/front-office/facilities/loans', [FacilityController::class, 'storeLoan'])->name('front-office.facilities.loans.store');
+    Route::post('/front-office/facilities/loans/{id}/approve', [FacilityController::class, 'approveLoan'])->name('front-office.facilities.loans.approve');
+    Route::post('/front-office/facilities/loans/{id}/reject', [FacilityController::class, 'rejectLoan'])->name('front-office.facilities.loans.reject');
+    Route::post('/front-office/facilities/loans/{id}/return', [FacilityController::class, 'returnLoan'])->name('front-office.facilities.loans.return');
 });
 
 // Verifikasi publik keaslian surat via kode / QR
