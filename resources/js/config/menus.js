@@ -11,6 +11,7 @@ export const teacherMenus = [
     { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
     { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
     { label: 'Tata Tertib Siswa', route: 'counseling.violations.index', icon: 'clipboard-check' },
+    { label: 'Buku Penghubung', route: 'parent-book.index', icon: 'document' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
 ];
 
@@ -33,6 +34,7 @@ export const adminMenus = [
     { label: 'Rekap & Cetak Absen', route: 'attendance.recap.index', icon: 'clipboard-check' },
     { label: 'Tata Tertib & BK', route: 'counseling.violations.index', icon: 'clipboard-check' },
     { label: 'Sesi Konseling & Bakat', route: 'counseling.sessions.index', icon: 'users' },
+    { label: 'Buku Penghubung', route: 'parent-book.index', icon: 'document' },
     { label: 'Cetak Massal KTS', route: 'kts.batch', icon: 'id-card' },
     { label: 'Radius GPS & Shift', route: 'attendance.settings.index', icon: 'location' },
     { label: 'Presensi GPS & AI', route: 'attendance.gps.index', icon: 'location' },

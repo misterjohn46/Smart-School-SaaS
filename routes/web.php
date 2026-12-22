@@ -31,6 +31,7 @@ use App\Http\Controllers\KtsController;
 use App\Http\Controllers\LearningController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MeetingController;
+use App\Http\Controllers\ParentBookController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PpdbController;
 use App\Http\Controllers\ProfileController;
@@ -148,6 +149,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/portal/orangtua/meetings/{id}/rsvp', [MeetingController::class, 'parentRsvp'])
         ->middleware('role:orang_tua|admin|kepala_sekolah')
         ->name('portal.meetings.rsvp');
+    Route::get('/portal/orangtua/buku-penghubung', [ParentBookController::class, 'parentIndex'])
+        ->middleware('role:orang_tua|admin|kepala_sekolah')
+        ->name('portal.parent-book.index');
+    Route::post('/portal/orangtua/buku-penghubung/{id}/reply', [ParentBookController::class, 'parentReply'])
+        ->middleware('role:orang_tua|admin|kepala_sekolah')
+        ->name('portal.parent-book.reply');
+    Route::post('/portal/orangtua/buku-penghubung/{id}/read', [ParentBookController::class, 'parentMarkRead'])
+        ->middleware('role:orang_tua|admin|kepala_sekolah')
+        ->name('portal.parent-book.read');
 
     // E-Learning (Materi & Tugas Harian) & Papan Pengumuman Sekolah
     Route::get('/academic/learning', [LearningController::class, 'index'])->name('academic.learning.index');
@@ -487,6 +497,13 @@ Route::middleware(['auth', $roleCounseling])->group(function () {
 Route::middleware(['auth', $roleCounselingInput])->group(function () {
     Route::get('/counseling/violations', [StudentViolationController::class, 'index'])->name('counseling.violations.index');
     Route::post('/counseling/violations', [StudentViolationController::class, 'store'])->name('counseling.violations.store');
+
+    // Buku Penghubung Wali Kelas <-> Orang Tua
+    Route::get('/parent-book', [ParentBookController::class, 'index'])->name('parent-book.index');
+    Route::post('/parent-book', [ParentBookController::class, 'store'])->name('parent-book.store');
+    Route::post('/parent-book/{id}/reply', [ParentBookController::class, 'reply'])->name('parent-book.reply');
+    Route::post('/parent-book/{id}/read', [ParentBookController::class, 'markRead'])->name('parent-book.read');
+    Route::delete('/parent-book/{id}', [ParentBookController::class, 'destroy'])->name('parent-book.destroy');
 });
 
 Route::middleware(['auth', $roleCounseling])->group(function () {
