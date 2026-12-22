@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Proktor — CBT Semi-Offline LAN</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #1e293b; }
+        .wrap { max-width: 1080px; margin: 0 auto; padding: 24px; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+        h1 { margin: 0 0 4px; font-size: 20px; }
+        .sub { margin: 0; font-size: 13px; color: #64748b; }
+        .btn { background: #0f172a; color: #fff; border: 0; padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn-green { background: #059669; }
+        .btn-indigo { background: #4f46e5; }
+        input { border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border-bottom: 1px solid #f1f5f9; padding: 10px 8px; text-align: left; }
+        th { background: #f8fafc; text-transform: uppercase; font-size: 11px; color: #64748b; }
+        .msg { padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; margin-top: 10px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+        <div>
+            <h1>Panel Proktor — Node CBT LAN (Gaya ANBK)</h1>
+            <p class="sub">Import paket ujian offline, pantau peserta lab, ekspor hasil JSON, atau kirim langsung ke Cloud.</p>
+        </div>
+        <a href="/" class="btn">← Halaman Ujian Siswa</a>
+    </div>
+
+    <div class="card">
+        <h3 style="margin:0 0 10px; font-size:14px;">1. Import Paket Soal Offline (<code>Paket_ANBK_LAN_*.json</code>)</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <input id="pkgFile" type="file" accept=".json">
+            <button class="btn btn-indigo" onclick="importPkg()">Upload Paket ke Server Lab</button>
+        </div>
+        <div id="msgBox" class="msg hidden"></div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin:0 0 10px; font-size:14px;">2. Daftar Sesi Ujian Lokal</h3>
+        <table>
+            <thead><tr><th>ID</th><th>Ujian &amp; Mapel</th><th>Token</th><th>Kelas</th><th>Durasi</th><th>Aksi Hasil</th></tr></thead>
+            <tbody id="examRows"></tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3 style="margin:0 0 10px; font-size:14px;">3. Sinkronisasi Langsung ke Cloud (Saat Internet Aktif)</h3>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">
+            <input id="cloudUrl" type="text" placeholder="https://sim.vegamediapro.web.id">
+            <input id="nodeToken" type="text" placeholder="Token Node (cbt_...)">
+            <input id="syncExamId" type="number" placeholder="ID Ujian">
+            <button class="btn btn-green" onclick="syncCloud()">Kirim Hasil ke Cloud</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin:0 0 10px; font-size:14px;">4. Monitor Peserta Lab (<span id="subCount">0</span>)</h3>
+        <table>
+            <thead><tr><th>NISN</th><th>Nama Siswa</th><th>Status</th><th>Pelanggaran</th><th>Skor</th><th>Aktivitas</th></tr></thead>
+            <tbody id="subRows"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+async function loadOverview() {
+    const res = await fetch('/api/proctor/overview');
+    const data = await res.json();
+    const eBody = document.getElementById('examRows');
+    eBody.innerHTML = data.exams.length ? data.exams.map(e => `
+        <tr>
+            <td>${e.id}</td>
+            <td><strong>${e.title}</strong><br><span style="color:#64748b">${e.subject}</span></td>
+            <td><code style="font-weight:700">${e.token}</code></td>
+            <td>${e.classroom}</td>
+            <td>${e.duration_minutes} mnt</td>
+            <td><a class="btn btn-green" href="/api/proctor/export/${e.id}">Export Hasil JSON</a></td>
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:16px">Belum ada paket ujian diimpor.</td></tr>';
+
+    document.getElementById('subCount').textContent = data.submissions.length;
+    const sBody = document.getElementById('subRows');
+    sBody.innerHTML = data.submissions.length ? data.submissions.map(s => `
+        <tr>
+            <td style="font-family:monospace">${s.nisn}</td>
+            <td><strong>${s.name}</strong></td>
+            <td>${s.status}</td>
+            <td>${s.violations_count}</td>
+            <td><strong>${s.total_score}</strong></td>
+            <td>${s.last_seen_at || '-'}</td>
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:16px">Belum ada peserta masuk.</td></tr>';
+}
+
+function showMsg(text) { const el = document.getElementById('msgBox'); el.textContent = text; el.classList.remove('hidden'); }
+
+async function importPkg() {
+    const f = document.getElementById('pkgFile').files[0];
+    if (!f) { alert('Pilih file JSON paket terlebih dahulu.'); return; }
+    const fd = new FormData();
+    fd.append('file', f);
+    const res = await fetch('/api/proctor/import', { method: 'POST', body: fd });
+    const data = await res.json();
+    showMsg(res.ok ? `Paket "${data.info.title}" diimpor (${data.info.questions_count} soal, ${data.info.participants_count} peserta).` : (data.message || 'Gagal impor.'));
+    loadOverview();
+}
+
+async function syncCloud() {
+    const cloud_url = document.getElementById('cloudUrl').value.trim();
+    const node_token = document.getElementById('nodeToken').value.trim();
+    const exam_id = Number(document.getElementById('syncExamId').value);
+    const res = await fetch('/api/proctor/sync-cloud', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cloud_url, node_token, exam_id }) });
+    const data = await res.json();
+    showMsg(res.ok ? `Sinkronisasi cloud berhasil! (${data.cloud_response?.synced_count ?? 0} hasil)` : (data.message || 'Gagal sync.'));
+}
+
+loadOverview();
+setInterval(loadOverview, 8000);
+</script>
+</body>
+</html>

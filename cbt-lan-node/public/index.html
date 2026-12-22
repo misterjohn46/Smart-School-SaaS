@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CBT Semi-Offline LAN — Peserta Ujian</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f1f5f9; min-height: 100vh; }
+        .wrap { max-width: 920px; margin: 0 auto; padding: 20px; }
+        .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 24px; }
+        .btn { background: #4f46e5; color: #fff; border: 0; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13px; }
+        .btn:hover { background: #4338ca; }
+        .btn-green { background: #059669; }
+        .btn-amber { background: #d97706; }
+        .btn-ghost { background: #334155; color: #e2e8f0; }
+        input[type="text"], textarea { width: 100%; background: #0f172a; border: 1px solid #475569; color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+        .opt { display: flex; gap: 10px; align-items: center; padding: 12px; border: 1px solid #334155; border-radius: 12px; margin-bottom: 8px; cursor: pointer; background: #0f172a; }
+        .opt.selected { border-color: #6366f1; background: #1e1b4b; }
+        .nav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; margin-top: 12px; }
+        .num { padding: 8px 0; text-align: center; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; background: #334155; color: #e2e8f0; border: 0; }
+        .num.done { background: #059669; color: #fff; }
+        .num.doubt { background: #d97706; color: #fff; }
+        .num.active { outline: 2px solid #818cf8; }
+        .top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .timer { font-family: monospace; font-size: 18px; font-weight: 800; color: #fbbf24; background: #0f172a; padding: 6px 14px; border-radius: 10px; border: 1px solid #475569; }
+        .err { background: #7f1d1d; color: #fecaca; padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div id="loginView" class="card" style="max-width:420px; margin: 60px auto;">
+        <h2 style="margin:0 0 4px;">CBT Semi-Offline LAN</h2>
+        <p style="margin:0 0 18px; font-size:13px; color:#94a3b8;">Mode Jaringan Lokal Lab Sekolah (100% Offline)</p>
+        <div id="loginErr" class="err hidden"></div>
+        <label style="font-size:12px; color:#cbd5e1;">NISN Peserta</label>
+        <input id="nisnInput" type="text" placeholder="Masukkan NISN" style="margin:6px 0 14px;">
+        <label style="font-size:12px; color:#cbd5e1;">Token Ujian</label>
+        <input id="tokenInput" type="text" placeholder="Contoh: AB12CD" style="margin:6px 0 18px; text-transform:uppercase; font-family:monospace; letter-spacing:2px;">
+        <button class="btn" style="width:100%; padding:12px;" onclick="startExam()">Mulai Ujian</button>
+        <p style="text-align:center; margin-top:14px; font-size:12px;"><a href="/proctor" style="color:#818cf8; text-decoration:none;">Panel Proktor Lab →</a></p>
+    </div>
+
+    <div id="examView" class="hidden">
+        <div class="top card" style="padding:14px 20px;">
+            <div>
+                <strong id="examTitle">Ujian</strong>
+                <div style="font-size:12px; color:#94a3b8;"><span id="studentInfo"></span> • Pelanggaran: <span id="violCount">0</span></div>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <span id="saveState" style="font-size:11px; color:#34d399;">Siap</span>
+                <span id="timer" class="timer">00:00</span>
+            </div>
+        </div>
+        <div class="card">
+            <div style="font-size:12px; color:#94a3b8; margin-bottom:8px;">Soal <span id="qIndexLabel">1</span> dari <span id="qTotalLabel">0</span></div>
+            <div id="qText" style="font-size:16px; line-height:1.5; margin-bottom:16px;"></div>
+            <div id="qOptions"></div>
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:20px;">
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-ghost" onclick="move(-1)">← Sebelumnya</button>
+                    <button class="btn btn-amber" onclick="toggleDoubt()">Ragu-Ragu</button>
+                    <button class="btn" onclick="move(1)">Berikutnya →</button>
+                </div>
+                <button class="btn btn-green" onclick="finishExam()">Selesai &amp; Kirim</button>
+            </div>
+            <div id="navGrid" class="nav-grid"></div>
+        </div>
+    </div>
+
+    <div id="doneView" class="card hidden" style="max-width:460px; margin:60px auto; text-align:center;">
+        <h2>Ujian Selesai!</h2>
+        <p style="color:#94a3b8; font-size:13px;">Jawaban Anda tersimpan aman di server lokal lab.</p>
+        <div id="finalScore" style="font-size:44px; font-weight:900; color:#34d399; margin:16px 0;">0</div>
+        <button class="btn" onclick="location.reload()">Kembali ke Halaman Awal</button>
+    </div>
+</div>
+
+<script>
+let state = { exam: null, questions: [], answers: {}, doubtful: [], idx: 0, remaining: 0, timer: null, storageKey: '' };
+
+async function startExam() {
+    const err = document.getElementById('loginErr');
+    err.classList.add('hidden');
+    const nisn = document.getElementById('nisnInput').value.trim();
+    const token = document.getElementById('tokenInput').value.trim().toUpperCase();
+    const res = await fetch('/api/student/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nisn, token }) });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.message || 'Gagal memulai ujian.'; err.classList.remove('hidden'); return; }
+    if (data.status === 'submitted') {
+        showDone(data.total_score); return;
+    }
+    state.exam = data.exam;
+    state.questions = data.questions || [];
+    state.answers = data.answers || {};
+    state.doubtful = data.doubtful || [];
+    state.remaining = data.exam.remaining_seconds || 3600;
+    state.storageKey = `cbt_lan_${data.exam.id}_${data.student.nisn}`;
+    try { const local = JSON.parse(localStorage.getItem(state.storageKey) || 'null'); if (local) state.answers = { ...local, ...state.answers }; } catch {}
+    document.getElementById('examTitle').textContent = `${data.exam.title} (${data.exam.subject})`;
+    document.getElementById('studentInfo').textContent = `${data.student.name} • NISN ${data.student.nisn}`;
+    document.getElementById('violCount').textContent = data.violations_count || 0;
+    document.getElementById('qTotalLabel').textContent = state.questions.length;
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('examView').classList.remove('hidden');
+    renderQuestion();
+    startTimer();
+    document.addEventListener('visibilitychange', () => { if (document.hidden) recordViolation(); });
+}
+
+function renderQuestion() {
+    const q = state.questions[state.idx];
+    if (!q) return;
+    document.getElementById('qIndexLabel').textContent = state.idx + 1;
+    document.getElementById('qText').textContent = q.question_text;
+    const box = document.getElementById('qOptions');
+    box.innerHTML = '';
+    const current = state.answers[String(q.id)] || '';
+    if (q.question_type === 'multiple_choice' && Array.isArray(q.options)) {
+        q.options.forEach((opt) => {
+            const div = document.createElement('div');
+            div.className = 'opt' + (String(current).toUpperCase() === String(opt.key).toUpperCase() ? ' selected' : '');
+            div.innerHTML = `<strong>${opt.key}.</strong><span>${opt.text}</span>`;
+            div.onclick = () => selectAnswer(q.id, opt.key);
+            box.appendChild(div);
+        });
+    } else if (q.question_type === 'true_false') {
+        ['BENAR', 'SALAH'].forEach((val) => {
+            const div = document.createElement('div');
+            div.className = 'opt' + (String(current).toUpperCase() === val ? ' selected' : '');
+            div.textContent = val;
+            div.onclick = () => selectAnswer(q.id, val);
+            box.appendChild(div);
+        });
+    } else {
+        const el = document.createElement(q.question_type === 'essay' ? 'textarea' : 'input');
+        el.type = 'text'; el.rows = 4; el.value = current; el.placeholder = 'Tulis jawaban di sini...';
+        el.oninput = () => selectAnswer(q.id, el.value, false);
+        box.appendChild(el);
+    }
+    renderNav();
+}
+
+function renderNav() {
+    const grid = document.getElementById('navGrid');
+    grid.innerHTML = '';
+    state.questions.forEach((q, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'num';
+        const qid = String(q.id);
+        if (state.doubtful.includes(qid)) btn.classList.add('doubt');
+        else if (state.answers[qid] !== undefined && state.answers[qid] !== '') btn.classList.add('done');
+        if (i === state.idx) btn.classList.add('active');
+        btn.textContent = i + 1;
+        btn.onclick = () => { state.idx = i; renderQuestion(); };
+        grid.appendChild(btn);
+    });
+}
+
+let saveTimer = null;
+function selectAnswer(qid, val, rerender = true) {
+    state.answers[String(qid)] = val;
+    try { localStorage.setItem(state.storageKey, JSON.stringify(state.answers)); } catch {}
+    if (rerender) renderQuestion(); else renderNav();
+    document.getElementById('saveState').textContent = 'Menyimpan...';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+        const res = await fetch('/api/student/autosave', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: state.answers, doubtful: state.doubtful }) });
+        if (res.ok) document.getElementById('saveState').textContent = 'Tersimpan lokal';
+    }, 400);
+}
+
+function toggleDoubt() {
+    const qid = String(state.questions[state.idx].id);
+    const i = state.doubtful.indexOf(qid);
+    if (i >= 0) state.doubtful.splice(i, 1); else state.doubtful.push(qid);
+    selectAnswer(qid, state.answers[qid] ?? '', false);
+}
+
+function move(delta) {
+    const next = state.idx + delta;
+    if (next >= 0 && next < state.questions.length) { state.idx = next; renderQuestion(); }
+}
+
+function startTimer() {
+    const el = document.getElementById('timer');
+    clearInterval(state.timer);
+    state.timer = setInterval(() => {
+        state.remaining--;
+        if (state.remaining <= 0) { clearInterval(state.timer); finishExam(true); return; }
+        const m = String(Math.floor(state.remaining / 60)).padStart(2, '0');
+        const s = String(state.remaining % 60).padStart(2, '0');
+        el.textContent = `${m}:${s}`;
+    }, 1000);
+}
+
+async function recordViolation() {
+    const res = await fetch('/api/student/violation', { method: 'POST' });
+    if (res.ok) { const d = await res.json(); document.getElementById('violCount').textContent = d.violations_count; }
+}
+
+async function finishExam(auto = false) {
+    if (!auto && !confirm('Kirim semua jawaban dan akhiri ujian sekarang?')) return;
+    clearInterval(state.timer);
+    const res = await fetch('/api/student/finish', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers: state.answers }) });
+    const data = await res.json();
+    try { localStorage.removeItem(state.storageKey); } catch {}
+    showDone(data.total_score ?? 0);
+}
+
+function showDone(score) {
+    document.getElementById('loginView').classList.add('hidden');
+    document.getElementById('examView').classList.add('hidden');
+    document.getElementById('doneView').classList.remove('hidden');
+    document.getElementById('finalScore').textContent = score;
+}
+</script>
+</body>
+</html>

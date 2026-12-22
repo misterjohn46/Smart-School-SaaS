@@ -73,7 +73,7 @@
 - [x] **Daftar Hadir & BAP CBT PDF** dengan tanda tangan **Hybrid** (kanvas WebP opsional + zig-zag basah)
 - [x] **Dashboard Diagnostik Server CBT** (RAM, latensi DB, disk, OPcache, kalkulator kapasitas, cache toolkit)
 - [x] **Node CBT & Semi-Offline LAN API** (`heartbeat`, `deploy-exam`, `pull-results`, export/import paket JSON gaya ANBK)
-- [ ] Aplikasi Node CBT LAN standalone (opsional, untuk ujian 100% offline di PC lab)
+- [x] Aplikasi Node CBT LAN standalone (`cbt-lan-node/`: server lokal PHP + SQLite nol dependensi, panel proktor `/proctor`, auto-save, export/sync hasil ke Cloud)
 - [x] Aplikasi Android Exambrowser (`ExamLockActivity.kt`: kiosk lockdown `startLockTask()`, `FLAG_SECURE`, immersive fullscreen, blokir Back/copy-paste/split-screen/PiP)
 
 ### [Fase 7] Layanan Pendukung & Sistem Maintenance
