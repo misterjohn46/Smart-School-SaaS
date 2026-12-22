@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
+use Stancl\Tenancy\Database\Models\Domain;
 use Tests\TestCase;
 
 class CentralMaintenanceTest extends TestCase
@@ -110,5 +113,47 @@ class CentralMaintenanceTest extends TestCase
         $this->actingAs($this->schoolAdmin)
             ->postJson(route('central.maintenance.domains.verify'), ['domain' => 'example.com'])
             ->assertForbidden();
+
+        $this->actingAs($this->schoolAdmin)
+            ->postJson(route('central.maintenance.domains.provision-ssl'), ['domain' => 'example.com'])
+            ->assertForbidden();
+    }
+
+    public function test_auto_ssl_provision_validates_domain_and_respects_enabled_flag(): void
+    {
+        $tenant = Tenant::create([
+            'id' => 'ssl-test-tenant',
+            'school_name' => 'SMA Uji SSL',
+        ]);
+        Domain::create([
+            'domain' => 'portal.uji-ssl.sch.id',
+            'tenant_id' => $tenant->id,
+        ]);
+
+        // Reject invalid domain
+        $this->actingAs($this->superAdmin)
+            ->postJson(route('central.maintenance.domains.provision-ssl'), ['domain' => 'bad;rm -rf /'])
+            ->assertStatus(422);
+
+        // Reject unregistered domain
+        $this->actingAs($this->superAdmin)
+            ->postJson(route('central.maintenance.domains.provision-ssl'), ['domain' => 'not-registered.sch.id'])
+            ->assertStatus(422);
+
+        // Disabled mode returns 409 with certbot & sudoers guidance
+        config(['ssl.enabled' => false]);
+        $this->actingAs($this->superAdmin)
+            ->postJson(route('central.maintenance.domains.provision-ssl'), ['domain' => 'portal.uji-ssl.sch.id'])
+            ->assertStatus(409)
+            ->assertJsonPath('provisioned', false)
+            ->assertJsonStructure(['message', 'certbot_command', 'sudoers_hint']);
+
+        // Artisan dry-run succeeds for registered domain
+        $exitCode = Artisan::call('ssl:provision', [
+            'domain' => 'portal.uji-ssl.sch.id',
+            '--dry-run' => true,
+        ]);
+        $this->assertSame(0, $exitCode);
+        $this->assertStringContainsString('[DRY-RUN]', Artisan::output());
     }
 }

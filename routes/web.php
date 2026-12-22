@@ -617,6 +617,7 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('central')->name('centra
     Route::delete('/maintenance/backups/{filename}', [MaintenanceController::class, 'deleteBackup'])->name('maintenance.backups.destroy');
     Route::post('/maintenance/installer', [MaintenanceController::class, 'runInstallerAction'])->name('maintenance.installer.action');
     Route::post('/maintenance/domains/verify', [MaintenanceController::class, 'verifyDomain'])->name('maintenance.domains.verify');
+    Route::post('/maintenance/domains/provision-ssl', [MaintenanceController::class, 'provisionSsl'])->name('maintenance.domains.provision-ssl');
 });
 
 require __DIR__.'/auth.php';

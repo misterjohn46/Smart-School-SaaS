@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Central;
 
+use App\Console\Commands\SslProvisionCommand;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use Carbon\Carbon;
@@ -53,6 +54,8 @@ class MaintenanceController extends Controller
             'domains' => $domains,
             'centralDomain' => (string) config('tenancy.central_domains.0', 'localhost'),
             'vpsIp' => (string) (config('app.vps_ip') ?: request()->server('SERVER_ADDR') ?: ''),
+            'autoSslEnabled' => (bool) config('ssl.enabled', false),
+            'autoSslDriver' => (string) config('ssl.driver', 'certbot'),
             'flashStatus' => session('status'),
             'flashError' => session('error'),
         ]);
@@ -156,7 +159,73 @@ class MaintenanceController extends Controller
             'cname_records' => $cnames,
             'dns_ready' => $dnsReady,
             'ssl' => $ssl,
-            'certbot_command' => "sudo certbot --nginx -d {$domain} --non-interactive --agree-tos",
+            'certbot_command' => implode(' ', SslProvisionCommand::buildCommandArray($domain)),
+            'auto_ssl_enabled' => (bool) config('ssl.enabled', false),
+            'is_registered' => Domain::query()->where('domain', $domain)->exists(),
+        ]);
+    }
+
+    public function provisionSsl(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'domain' => ['required', 'string', 'max:253', 'regex:/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/'],
+        ]);
+
+        $domain = strtolower(trim($validated['domain']));
+        if (! Domain::query()->where('domain', $domain)->exists()) {
+            return response()->json([
+                'provisioned' => false,
+                'message' => "Domain '{$domain}' belum terdaftar pada sekolah mitra.",
+            ], 422);
+        }
+
+        $commandStr = implode(' ', SslProvisionCommand::buildCommandArray($domain));
+
+        if (! (bool) config('ssl.enabled', false)) {
+            return response()->json([
+                'provisioned' => false,
+                'message' => 'Auto-SSL otomatis belum diaktifkan di server (AUTO_SSL_ENABLED=false). Jalankan perintah Certbot berikut di VPS atau aktifkan AUTO_SSL_ENABLED=true di file .env.',
+                'certbot_command' => $commandStr,
+                'sudoers_hint' => 'www-data ALL=(ALL) NOPASSWD: '.config('ssl.certbot_bin', '/usr/bin/certbot'),
+            ], 409);
+        }
+
+        $centralDomain = strtolower((string) config('tenancy.central_domains.0', ''));
+        $vpsIp = trim((string) (config('app.vps_ip') ?: $request->server('SERVER_ADDR') ?: ''));
+        $aRecords = @dns_get_record($domain, DNS_A) ?: [];
+        $cnameRecords = @dns_get_record($domain, DNS_CNAME) ?: [];
+        $ips = array_values(array_filter(array_map(fn (array $r): string => (string) ($r['ip'] ?? ''), $aRecords)));
+        $cnames = array_values(array_filter(array_map(fn (array $r): string => strtolower(rtrim((string) ($r['target'] ?? ''), '.')), $cnameRecords)));
+        $dnsReady = ($centralDomain !== '' && in_array($centralDomain, $cnames, true))
+            || ($vpsIp !== '' && in_array($vpsIp, $ips, true));
+
+        if (! $dnsReady && strtolower((string) config('ssl.driver', 'certbot')) !== 'caddy') {
+            return response()->json([
+                'provisioned' => false,
+                'message' => "DNS untuk '{$domain}' belum mengarah ke {$centralDomain}".($vpsIp !== '' ? " atau IP {$vpsIp}" : '').'. Selesaikan pengaturan DNS terlebih dahulu agar kuota Let\'s Encrypt aman.',
+                'certbot_command' => $commandStr,
+            ], 422);
+        }
+
+        $exitCode = Artisan::call('ssl:provision', ['domain' => $domain]);
+        $output = trim(Artisan::output());
+        $ssl = $this->checkSslCertificate($domain);
+
+        if ($exitCode !== 0) {
+            return response()->json([
+                'provisioned' => false,
+                'message' => $output !== '' ? $output : "Gagal menerbitkan sertifikat SSL untuk '{$domain}'.",
+                'output' => $output,
+                'ssl' => $ssl,
+                'certbot_command' => $commandStr,
+            ], 500);
+        }
+
+        return response()->json([
+            'provisioned' => true,
+            'message' => $output !== '' ? $output : "Sertifikat SSL berhasil diterbitkan untuk '{$domain}'.",
+            'output' => $output,
+            'ssl' => $ssl,
         ]);
     }
 

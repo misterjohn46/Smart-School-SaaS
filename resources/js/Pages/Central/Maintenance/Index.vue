@@ -9,6 +9,8 @@ const props = defineProps({
     domains: Array,
     centralDomain: String,
     vpsIp: String,
+    autoSslEnabled: Boolean,
+    autoSslDriver: String,
     flashStatus: String,
     flashError: String,
 });
@@ -27,6 +29,10 @@ const dnsInput = ref('');
 const dnsLoading = ref(false);
 const dnsResult = ref(null);
 const dnsError = ref('');
+const sslLoading = ref(false);
+const sslStatus = ref('');
+const sslError = ref('');
+const sslHint = ref('');
 
 const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
@@ -56,6 +62,9 @@ const verifyDomain = async (domainName = null) => {
     dnsLoading.value = true;
     dnsError.value = '';
     dnsResult.value = null;
+    sslStatus.value = '';
+    sslError.value = '';
+    sslHint.value = '';
     try {
         const res = await fetch(route('central.maintenance.domains.verify'), {
             method: 'POST',
@@ -78,6 +87,42 @@ const verifyDomain = async (domainName = null) => {
         dnsError.value = err?.message || 'Terjadi kesalahan saat verifikasi DNS.';
     } finally {
         dnsLoading.value = false;
+    }
+};
+
+const provisionSsl = async (domainName) => {
+    const target = (domainName || '').trim();
+    if (!target) return;
+    sslLoading.value = true;
+    sslStatus.value = '';
+    sslError.value = '';
+    sslHint.value = '';
+    try {
+        const res = await fetch(route('central.maintenance.domains.provision-ssl'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken(),
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify({ domain: target }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.provisioned) {
+            sslError.value = data?.message || 'Gagal menerbitkan sertifikat SSL otomatis.';
+            sslHint.value = data?.sudoers_hint || '';
+            return;
+        }
+        sslStatus.value = data.message || `SSL berhasil diterbitkan untuk ${target}.`;
+        if (dnsResult.value && dnsResult.value.domain === target && data.ssl) {
+            dnsResult.value = { ...dnsResult.value, ssl: data.ssl };
+        }
+    } catch (err) {
+        sslError.value = err?.message || 'Terjadi kesalahan saat menerbitkan SSL.';
+    } finally {
+        sslLoading.value = false;
     }
 };
 </script>
@@ -186,12 +231,17 @@ const verifyDomain = async (domainName = null) => {
             <!-- Tab 3: DNS CNAME & Auto-SSL Verification -->
             <div v-else class="space-y-4">
                 <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-900">Alat Verifikasi DNS CNAME / A Record &amp; SSL</h2>
-                        <p class="text-xs text-slate-500">
-                            Target CNAME: <code class="font-mono text-slate-800">{{ centralDomain }}</code> &bull;
-                            Target A Record IP: <code class="font-mono text-slate-800">{{ vpsIp || '-' }}</code>
-                        </p>
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">Alat Verifikasi DNS CNAME / A Record &amp; Auto-SSL</h2>
+                            <p class="text-xs text-slate-500">
+                                Target CNAME: <code class="font-mono text-slate-800">{{ centralDomain }}</code> &bull;
+                                Target A Record IP: <code class="font-mono text-slate-800">{{ vpsIp || '-' }}</code>
+                            </p>
+                        </div>
+                        <span :class="['px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border shrink-0', autoSslEnabled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200']">
+                            Auto-SSL ({{ autoSslDriver }}): {{ autoSslEnabled ? 'Aktif' : 'Manual' }}
+                        </span>
                     </div>
 
                     <form @submit.prevent="verifyDomain()" class="flex flex-wrap gap-2">
@@ -216,8 +266,27 @@ const verifyDomain = async (domainName = null) => {
                         <div class="text-slate-600">A Record: {{ dnsResult.a_records.length ? dnsResult.a_records.join(', ') : '-' }}</div>
                         <div class="text-slate-600">CNAME Record: {{ dnsResult.cname_records.length ? dnsResult.cname_records.join(', ') : '-' }}</div>
                         <div v-if="dnsResult.ssl.issuer" class="text-slate-600">Issuer SSL: {{ dnsResult.ssl.issuer }} (Expired: {{ dnsResult.ssl.expires_at }})</div>
-                        <div v-if="!dnsResult.ssl.valid" class="pt-1">
-                            <div class="text-[11px] font-bold text-slate-700 mb-1">Perintah Auto-SSL (Certbot Nginx / atau aktifkan Let's Encrypt di CloudPanel):</div>
+                        <div v-if="!dnsResult.ssl.valid" class="pt-2 space-y-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button
+                                    v-if="dnsResult.is_registered"
+                                    type="button"
+                                    @click="provisionSsl(dnsResult.domain)"
+                                    :disabled="sslLoading"
+                                    class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold"
+                                >
+                                    {{ sslLoading ? 'Menerbitkan SSL...' : 'Terbitkan SSL Otomatis' }}
+                                </button>
+                                <span v-else class="text-[11px] font-semibold text-amber-700">
+                                    Daftarkan domain ke sekolah mitra terlebih dahulu untuk mengaktifkan Auto-SSL.
+                                </span>
+                            </div>
+                            <div v-if="sslStatus" class="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-[11px] font-bold text-emerald-800">{{ sslStatus }}</div>
+                            <div v-if="sslError" class="rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-[11px] text-rose-800 space-y-1">
+                                <div class="font-bold">{{ sslError }}</div>
+                                <div v-if="sslHint" class="font-mono text-[10px] bg-white border border-rose-200 rounded px-2 py-1">{{ sslHint }}</div>
+                            </div>
+                            <div class="text-[11px] font-bold text-slate-700">Perintah CLI Certbot (opsi manual / CloudPanel Let's Encrypt):</div>
                             <code class="block bg-slate-900 text-emerald-400 rounded-lg px-3 py-2 text-[11px] break-all">{{ dnsResult.certbot_command }}</code>
                         </div>
                     </div>

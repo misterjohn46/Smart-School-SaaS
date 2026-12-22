@@ -4,7 +4,7 @@
 > **Arsitektur Utama:** Single-Database Multi-Tenancy (`stancl/tenancy` v3 + `tenant_id` & `BelongsToSchool` / `TenantScope`)  
 > **Mesin CBT:** Terintegrasi di server utama + API Sinkronisasi Node Terpisah / Semi-Offline LAN (gaya ANBK)  
 > **Frontend Nyata:** Inertia 2 + Vue 3 (`<script setup>`) + Tailwind CSS 3 + Vite (Client & SSR)  
-> **Status:** **Seluruh Fase 1–7 fitur inti sudah selesai & ter-deploy.** Sisa pengembangan bersifat opsional/skala lanjut (Exambro APK kiosk mode & aplikasi node CBT LAN standalone).
+> **Status:** **Seluruh Fase 1–7 fitur inti sudah selesai & ter-deploy** (termasuk Exambro APK kiosk mode, Node CBT LAN standalone, dan Auto-SSL Certbot/Caddy opt-in).
 >
 > Legenda: `[x]` selesai · `[~]` sebagian / API siap · `[ ]` belum
 
@@ -35,7 +35,7 @@
 - [x] Central platform tables (`tenants`, `domains`, `plans`, `subscriptions`, `invoices`, `cbt_nodes`)
 - [x] Landing Page SaaS, registrasi sekolah mandiri, billing `/langganan` (Midtrans + bukti transfer manual)
 - [x] Pengingat kedaluwarsa otomatis (`saas:check-subscriptions` harian 08:00) & penegakan kuota siswa/guru/storage
-- [~] Manajemen Custom Domain Sekolah (input domain, **verifikasi DNS CNAME/A Record & cek SSL** di `/central/maintenance`; auto-provision SSL menggunakan Let's Encrypt CloudPanel / perintah Certbot)
+- [x] Manajemen Custom Domain Sekolah (input domain, **verifikasi DNS CNAME/A Record, cek SSL, dan Auto-SSL `ssl:provision` Certbot/Caddy opt-in** di `/central/maintenance`)
 
 ### [Fase 2] RBAC 11 Role & Master Data Akademik
 - [x] `spatie/laravel-permission` dengan 11 role (`App\Enums\RoleName`)
