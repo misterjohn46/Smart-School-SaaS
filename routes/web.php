@@ -25,6 +25,7 @@ use App\Http\Controllers\CounselingSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DutyScheduleController;
+use App\Http\Controllers\ExamProctorController;
 use App\Http\Controllers\ExtracurricularController;
 use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\FinanceController;
@@ -485,6 +486,11 @@ Route::middleware(['auth', $roleAcademicStaff])->group(function () {
     Route::get('/academic/duty', [DutyScheduleController::class, 'index'])->name('academic.duty.index');
     Route::get('/academic/duty/export-pdf', [DutyScheduleController::class, 'exportPdf'])->name('academic.duty.export-pdf');
     Route::post('/academic/duty/substitutes/{id}/status', [DutyScheduleController::class, 'updateSubstituteStatus'])->name('academic.duty.substitutes.status');
+
+    // Jadwal Pengawas Ujian Khusus
+    Route::get('/academic/cbt/proctors', [ExamProctorController::class, 'index'])->name('academic.cbt.proctors.index');
+    Route::get('/academic/cbt/proctors/export-pdf', [ExamProctorController::class, 'exportPdf'])->name('academic.cbt.proctors.export-pdf');
+    Route::post('/academic/cbt/proctors/{id}/attendance', [ExamProctorController::class, 'toggleAttendance'])->name('academic.cbt.proctors.attendance');
 });
 
 Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
@@ -492,6 +498,12 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
     Route::delete('/academic/duty/{id}', [DutyScheduleController::class, 'destroyDuty'])->name('academic.duty.destroy');
     Route::post('/academic/duty/substitutes', [DutyScheduleController::class, 'storeSubstitute'])->name('academic.duty.substitutes.store');
     Route::delete('/academic/duty/substitutes/{id}', [DutyScheduleController::class, 'destroySubstitute'])->name('academic.duty.substitutes.destroy');
+
+    // Kelola Jadwal Pengawas Ujian Khusus
+    Route::post('/academic/cbt/proctors', [ExamProctorController::class, 'store'])->name('academic.cbt.proctors.store');
+    Route::post('/academic/cbt/proctors/{id}/replace', [ExamProctorController::class, 'replaceProctor'])->name('academic.cbt.proctors.replace');
+    Route::post('/academic/cbt/proctors/{id}/status', [ExamProctorController::class, 'updateStatus'])->name('academic.cbt.proctors.status');
+    Route::delete('/academic/cbt/proctors/{id}', [ExamProctorController::class, 'destroy'])->name('academic.cbt.proctors.destroy');
 });
 
 Route::middleware(['auth', $roleFrontOffice])->group(function () {
