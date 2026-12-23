@@ -1,7 +1,6 @@
 export const teacherMenus = [
     { label: 'Dashboard Guru', route: 'dashboard', icon: 'home', mobileLabel: 'Beranda' },
     { label: 'Jadwal Mengajar', route: 'academic.schedules', icon: 'calendar', mobileLabel: 'Jadwal' },
-    { label: 'Jadwal Piket & Pengganti', route: 'academic.duty.index', icon: 'clipboard' },
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard', mobileLabel: 'Presensi' },
     { label: 'Rekap & Cetak Absen', route: 'attendance.recap.index', icon: 'clipboard-check' },
     { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document', mobileLabel: 'Jurnal' },
@@ -10,8 +9,6 @@ export const teacherMenus = [
     { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
     { label: 'Ekstrakurikuler', route: 'academic.extracurriculars.index', icon: 'users' },
     { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
-    { label: 'Jadwal Pengawas Ujian', route: 'academic.cbt.proctors.index', icon: 'clipboard-check' },
-    { label: 'Verifikasi E-Leave', route: 'attendance.leave.index', icon: 'clipboard-check' },
     { label: 'Tata Tertib Siswa', route: 'counseling.violations.index', icon: 'clipboard-check' },
     { label: 'Buku Penghubung', route: 'parent-book.index', icon: 'document' },
     { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },

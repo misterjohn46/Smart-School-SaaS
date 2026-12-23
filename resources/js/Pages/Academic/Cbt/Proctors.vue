@@ -1,7 +1,10 @@
 <script setup>
-import { ref } from 'vue';
-import { Head, Link, useForm, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
 import Sidebar from '@/Components/Sidebar.vue';
+
+const page = usePage();
+const canManage = computed(() => Boolean(page.props.auth?.user?.isAdmin));
 
 const props = defineProps({
     schedules: Object,
@@ -125,7 +128,7 @@ const monitorUrl = (examId) => {
                     <a :href="route('academic.cbt.proctors.export-pdf')" target="_blank" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">
                         Cetak PDF Jadwal
                     </a>
-                    <button type="button" @click="showCreateModal = true" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">
+                    <button v-if="canManage" type="button" @click="showCreateModal = true" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">
                         + Tambah Jadwal Pengawas
                     </button>
                 </div>
@@ -213,8 +216,8 @@ const monitorUrl = (examId) => {
                                     </td>
                                     <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                                         <Link v-if="s.cbt_exam_id && monitorUrl(s.cbt_exam_id)" :href="monitorUrl(s.cbt_exam_id)" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold">Monitor</Link>
-                                        <button type="button" @click="openReplaceModal(s, 1)" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold">Ganti</button>
-                                        <button type="button" @click="deleteSchedule(s.id)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">Hapus</button>
+                                        <button v-if="canManage" type="button" @click="openReplaceModal(s, 1)" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold">Ganti</button>
+                                        <button v-if="canManage" type="button" @click="deleteSchedule(s.id)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">Hapus</button>
                                     </td>
                                 </tr>
                                 <tr v-if="!schedules.data.length">

@@ -1,7 +1,10 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Head, useForm, router } from '@inertiajs/vue3';
+import { Head, useForm, usePage, router } from '@inertiajs/vue3';
 import Sidebar from '@/Components/Sidebar.vue';
+
+const page = usePage();
+const canManage = computed(() => Boolean(page.props.auth?.user?.isAdmin));
 
 const props = defineProps({
     duties: { type: Array, default: () => [] },
@@ -135,10 +138,10 @@ const deleteSub = (id) => {
                     <a :href="route('academic.duty.export-pdf')" target="_blank" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">
                         Cetak PDF
                     </a>
-                    <button type="button" @click="showSubModal = true" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
+                    <button v-if="canManage" type="button" @click="showSubModal = true" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">
                         + Tunjuk Pengganti
                     </button>
-                    <button type="button" @click="showDutyModal = true" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                    <button v-if="canManage" type="button" @click="showDutyModal = true" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
                         + Tambah Piket
                     </button>
                 </div>
@@ -192,7 +195,7 @@ const deleteSub = (id) => {
                                     <div class="font-bold text-slate-900">{{ d.teacher?.name || '-' }}</div>
                                     <div class="text-[11px] text-slate-500">{{ d.shift_label }} &bull; {{ d.location || '-' }}</div>
                                 </div>
-                                <button type="button" @click="deleteDuty(d.id)" class="text-[11px] font-bold text-rose-600 hover:underline">Hapus</button>
+                                <button v-if="canManage" type="button" @click="deleteDuty(d.id)" class="text-[11px] font-bold text-rose-600 hover:underline">Hapus</button>
                             </div>
                             <div v-if="!day.items.length" class="p-6 text-center text-slate-400 text-xs">Belum ada petugas piket.</div>
                         </div>
@@ -234,7 +237,7 @@ const deleteSub = (id) => {
                                     <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
                                         <button v-if="s.status === 'assigned'" type="button" @click="updateStatus(s.id, 'confirmed')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold">Konfirmasi</button>
                                         <button v-if="s.status === 'confirmed' || s.status === 'assigned'" type="button" @click="updateStatus(s.id, 'completed')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold">Selesai</button>
-                                        <button type="button" @click="deleteSub(s.id)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">Hapus</button>
+                                        <button v-if="canManage" type="button" @click="deleteSub(s.id)" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">Hapus</button>
                                     </td>
                                 </tr>
                                 <tr v-if="!substitutes.length">
