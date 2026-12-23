@@ -1,18 +1,12 @@
 <script setup>
-import { ref } from 'vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import { formatMathText } from '@/Utils/math';
 
 const props = defineProps({
     submission: Object,
     questions: Array,
 });
-
-const menus = [
-    { label: 'Bank Soal & Ujian CBT', route: 'academic.cbt.index', icon: 'desktop' },
-    { label: 'Buku Nilai Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Dashboard Operasional', route: 'dashboard', icon: 'home' },
-];
 
 // Inisialisasi skor essay dari submission sebelumnya jika ada
 const initialEssayScores = {};
@@ -35,7 +29,7 @@ const submitGrading = () => {
 <template>
     <Head :title="`Koreksi Ujian: ${submission.student_profile?.user?.name}`" />
 
-    <AuthenticatedLayout :menus="menus" section-title="Manajemen CBT & Asesmen">
+    <AuthenticatedLayout section-title="Manajemen CBT & Asesmen">
         <template #header>
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div class="flex items-center gap-3">
@@ -121,10 +115,8 @@ const submitGrading = () => {
                             </span>
                         </div>
 
-                        <!-- Question Text -->
-                        <p class="text-sm font-semibold text-slate-800 dark:text-slate-100 whitespace-pre-line">
-                            {{ q.question_text }}
-                        </p>
+                        <!-- Question Text (supports LaTeX, Arabic RTL, HTML & images) -->
+                        <div class="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-relaxed" v-html="formatMathText(q.question_text)"></div>
 
                         <!-- If Multiple Choice -->
                         <div v-if="q.question_type === 'multiple_choice'" class="space-y-2 pt-1">
