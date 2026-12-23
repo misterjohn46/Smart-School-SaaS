@@ -496,6 +496,49 @@ const todayLessons = computed(() => props.schedule ?? []);
                         </div>
                     </div>
 
+                    <!-- Daftar Hadir & TTD Rapat (muncul otomatis saat ada rapat) -->
+                    <div v-if="meetings && meetings.length" class="rounded-2xl bg-white p-5 shadow-sm border border-gray-200/80 dark:bg-gray-800 dark:border-gray-700/80 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                Daftar Hadir &amp; TTD Rapat
+                            </h3>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                {{ meetings.length }} Agenda
+                            </span>
+                        </div>
+                        <div class="space-y-2.5">
+                            <div
+                                v-for="m in meetings"
+                                :key="m.id"
+                                class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                            >
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-bold text-slate-900 truncate">{{ m.title }}</div>
+                                        <div class="text-[11px] text-slate-500">{{ m.date }} &bull; {{ m.room }}</div>
+                                    </div>
+                                    <span
+                                        :class="[
+                                            'px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0',
+                                            m.is_signed
+                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                                        ]"
+                                    >
+                                        {{ m.is_signed ? 'Sudah TTD' : 'Belum TTD' }}
+                                    </span>
+                                </div>
+                                <Link
+                                    :href="route('academic.meetings.show', m.id)"
+                                    class="block w-full py-1.5 rounded-lg text-center text-[11px] font-bold transition"
+                                    :class="m.is_signed ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100' : 'bg-indigo-600 text-white hover:bg-indigo-700'"
+                                >
+                                    {{ m.is_signed ? 'Lihat Detail Rapat' : 'Isi Daftar Hadir & TTD →' }}
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Modul Ajar & E-Learning Siswa -->
                     <div class="rounded-2xl bg-white p-5 shadow-sm border border-gray-200/80 dark:bg-gray-800 dark:border-gray-700/80">
                         <div class="flex items-center justify-between mb-3">

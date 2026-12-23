@@ -330,13 +330,21 @@ class DashboardController extends Controller
             ->latest('id')
             ->limit(3)
             ->get()
-            ->map(function (SchoolMeeting $m) {
+            ->map(function (SchoolMeeting $m) use ($user) {
+                $isSigned = $m->attendances()
+                    ->where('user_id', $user->id)
+                    ->whereNotNull('signed_at')
+                    ->exists();
+
                 return [
+                    'id' => $m->getRouteKey(),
                     'title' => $m->title,
                     'date' => $m->meeting_date->translatedFormat('d M Y').', '.$m->start_time.' WIB',
                     'leader' => $m->type_label,
                     'room' => $m->location,
                     'status' => $m->status === 'completed' ? 'Selesai - BAP Terbit' : ucfirst($m->status),
+                    'is_open' => in_array($m->status, ['scheduled', 'ongoing'], true),
+                    'is_signed' => $isSigned,
                 ];
             })
             ->values()
