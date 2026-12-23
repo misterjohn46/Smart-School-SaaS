@@ -59,7 +59,7 @@ class ExamProctorController extends Controller
         if ($tenantId) {
             $teachersQuery->where('tenant_id', $tenantId);
         }
-        $teachers = $teachersQuery->get(['id', 'name', 'phone']);
+        $teachers = $teachersQuery->get(['id', 'name', 'phone_number']);
 
         $examsQuery = CbtExam::query()->orderByDesc('id')->limit(60);
         if ($tenantId) {
@@ -180,7 +180,7 @@ class ExamProctorController extends Controller
             $school = $this->resolveSchoolIdentity();
             $sentAny = false;
             foreach (array_filter([$proctorOne, $proctorTwo]) as $target) {
-                if (empty($target->phone)) {
+                if (empty($target->phone_number)) {
                     continue;
                 }
                 $msg = "Assalamu'alaikum {$target->name},\n"
@@ -190,7 +190,7 @@ class ExamProctorController extends Controller
                     ."Tanggal: {$validated['exam_date']}\n"
                     ."Jam: {$schedule->start_time} - {$schedule->end_time}\n"
                     .'Mohon hadir 15 menit sebelumnya.';
-                $res = $starsender->sendText((string) $target->phone, $msg, $tenantId);
+                $res = $starsender->sendText((string) $target->phone_number, $msg, $tenantId);
                 if ($res['success']) {
                     $sentAny = true;
                 }

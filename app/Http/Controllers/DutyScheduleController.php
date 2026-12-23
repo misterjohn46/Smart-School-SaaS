@@ -53,7 +53,7 @@ class DutyScheduleController extends Controller
         if ($tenantId) {
             $teachersQuery->where('tenant_id', $tenantId);
         }
-        $teachers = $teachersQuery->get(['id', 'name', 'phone']);
+        $teachers = $teachersQuery->get(['id', 'name', 'phone_number']);
 
         $classroomsQuery = Classroom::query()->orderBy('name');
         if ($tenantId) {
@@ -222,7 +222,7 @@ class DutyScheduleController extends Controller
             'created_by_user_id' => auth()->id(),
         ]);
 
-        if (! empty($validated['notify_wa']) && ! empty($subTeacher->phone)) {
+        if (! empty($validated['notify_wa']) && ! empty($subTeacher->phone_number)) {
             $school = $this->resolveSchoolIdentity();
             $msg = "Assalamu'alaikum {$subTeacher->name},\n"
                 ."Anda ditugaskan sebagai GURU PENGGANTI di {$school['name']}.\n"
@@ -232,7 +232,7 @@ class DutyScheduleController extends Controller
                 .'Keterangan: '.($assignment->reason ?: '-')."\n"
                 .'Mohon konfirmasi melalui aplikasi.';
 
-            $wa = $starsender->sendText((string) $subTeacher->phone, $msg, $tenantId);
+            $wa = $starsender->sendText((string) $subTeacher->phone_number, $msg, $tenantId);
             if ($wa['success']) {
                 $assignment->update(['wa_notified_at' => now()]);
             }
