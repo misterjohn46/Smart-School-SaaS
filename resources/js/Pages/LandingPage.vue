@@ -29,6 +29,7 @@ const form = ref({
     admin_email: '',
     admin_phone: '',
     plan_slug: 'pro',
+    education_level: 'sma',
 });
 
 const isSubmitting = ref(false);
@@ -578,6 +579,19 @@ const faqs = [
                                 required
                                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                             />
+                        </div>
+
+                        <div>
+                            <label class="block font-semibold text-slate-300 mb-1">Jenjang Sekolah (Tingkat Kelas Otomatis)</label>
+                            <select
+                                v-model="form.education_level"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white focus:outline-none focus:border-indigo-500 text-xs"
+                            >
+                                <option value="sd">SD / MI (Kelas 1 – 6)</option>
+                                <option value="smp">SMP / MTs (Kelas 7 – 9)</option>
+                                <option value="sma">SMA / SMK / MA (Kelas 10 – 12)</option>
+                                <option value="all">Semua Jenjang / Terpadu (Kelas 1 – 12)</option>
+                            </select>
                         </div>
 
                         <div>

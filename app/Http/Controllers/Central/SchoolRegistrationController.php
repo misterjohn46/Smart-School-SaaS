@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Central;
 
 use App\Http\Controllers\Controller;
+use App\Models\GradeLevel;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\Tenant;
@@ -34,6 +35,7 @@ class SchoolRegistrationController extends Controller
             'admin_email' => ['required', 'email', 'max:255'],
             'admin_phone' => ['required', 'string', 'max:25'],
             'plan_slug' => ['required', 'string', 'exists:plans,slug'],
+            'education_level' => ['nullable', 'string', 'in:sd,smp,sma,all'],
         ], [
             'subdomain.regex' => 'Subdomain hanya boleh berisi huruf kecil, angka, dan tanda hubung (-).',
             'subdomain.min' => 'Subdomain minimal terdiri dari 3 karakter.',
@@ -78,8 +80,9 @@ class SchoolRegistrationController extends Controller
             $tenant->requestedDomain = $domainName;
             $tenant->save();
 
-            // 2. Buat Data Langganan Uji Coba (Free Trial 14 Hari)
-            DB::transaction(function () use ($tenant, $plan) {
+            // 2. Buat Data Langganan Uji Coba (Free Trial 14 Hari) & seed tingkat kelas sesuai jenjang
+            $educationLevel = (string) ($validated['education_level'] ?? 'sma');
+            DB::transaction(function () use ($tenant, $plan, $educationLevel) {
                 Subscription::create([
                     'tenant_id' => $tenant->id,
                     'plan_id' => $plan->id,
@@ -89,6 +92,21 @@ class SchoolRegistrationController extends Controller
                     'starts_at' => now(),
                     'ends_at' => now()->addDays(14),
                 ]);
+
+                $range = match ($educationLevel) {
+                    'sd' => [1, 6],
+                    'smp' => [7, 9],
+                    'all' => [1, 12],
+                    default => [10, 12],
+                };
+                $romans = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
+
+                for ($lvl = $range[0]; $lvl <= $range[1]; $lvl++) {
+                    GradeLevel::withoutTenancy()->firstOrCreate(
+                        ['tenant_id' => $tenant->id, 'level_numeric' => $lvl],
+                        ['name' => 'Tingkat '.$romans[$lvl]]
+                    );
+                }
             });
 
             $protocol = $request->secure() ? 'https://' : 'http://';
