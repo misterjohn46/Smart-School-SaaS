@@ -12,13 +12,13 @@ final class LanDb
 
     public function __construct(?string $path = null)
     {
-        $dbPath = $path ?? __DIR__ . '/data/cbt_lan.sqlite';
+        $dbPath = $path ?? __DIR__.'/data/cbt_lan.sqlite';
         $dir = dirname($dbPath);
         if (! is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
 
-        $this->pdo = new PDO('sqlite:' . $dbPath);
+        $this->pdo = new PDO('sqlite:'.$dbPath);
         $this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $this->pdo->exec('PRAGMA journal_mode=WAL;');

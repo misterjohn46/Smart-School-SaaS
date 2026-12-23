@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../db.php';
+require_once __DIR__.'/../db.php';
 
 session_start();
 
-$db = new LanDb();
+$db = new LanDb;
 $pdo = $db->pdo();
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -114,7 +114,7 @@ if ($path === '/api/student/start' && $method === 'POST') {
             'nisn' => $participant['nisn'],
         ],
         'questions' => $safeQuestions,
-        'answers' => json_decode((string) $sub['answers_json'], true) ?: new stdClass(),
+        'answers' => json_decode((string) $sub['answers_json'], true) ?: new stdClass,
         'doubtful' => json_decode((string) $sub['doubtful_json'], true) ?: [],
         'violations_count' => (int) $sub['violations_count'],
         'total_score' => (float) $sub['total_score'],
@@ -230,14 +230,14 @@ if (preg_match('#^/api/proctor/export/(\d+)$#', $path, $m) && $method === 'GET')
 
     $results = array_map(fn (array $r): array => [
         'student_profile_id' => (int) $r['student_profile_id'],
-        'answers' => json_decode((string) $r['answers_json'], true) ?: new stdClass(),
+        'answers' => json_decode((string) $r['answers_json'], true) ?: new stdClass,
         'total_score' => (float) $r['total_score'],
         'violations_count' => (int) $r['violations_count'],
         'submitted_at' => $r['submitted_at'],
     ], $rows);
 
     header('Content-Type: application/json; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="hasil_lan_exam_' . $examId . '.json"');
+    header('Content-Disposition: attachment; filename="hasil_lan_exam_'.$examId.'.json"');
     echo json_encode(['exam_id' => $examId, 'exported_at' => date('c'), 'results' => $results], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -261,7 +261,7 @@ if ($path === '/api/proctor/sync-cloud' && $method === 'POST') {
         'violations_count' => (int) $r['violations_count'],
     ], $stmt->fetchAll());
 
-    $ch = curl_init($cloudUrl . '/api/v1/cbt/sync/pull-results');
+    $ch = curl_init($cloudUrl.'/api/v1/cbt/sync/pull-results');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
@@ -269,7 +269,7 @@ if ($path === '/api/proctor/sync-cloud' && $method === 'POST') {
         CURLOPT_HTTPHEADER => [
             'Content-Type: application/json',
             'Accept: application/json',
-            'X-Cbt-Node-Token: ' . $token,
+            'X-Cbt-Node-Token: '.$token,
         ],
         CURLOPT_POSTFIELDS => json_encode(['exam_id' => $examId, 'results' => $results]),
     ]);
@@ -279,7 +279,7 @@ if ($path === '/api/proctor/sync-cloud' && $method === 'POST') {
     curl_close($ch);
 
     if ($resp === false || $httpCode >= 400) {
-        jsonResponse(['message' => 'Gagal sinkronisasi ke cloud: ' . ($err ?: "HTTP {$httpCode} {$resp}")], 502);
+        jsonResponse(['message' => 'Gagal sinkronisasi ke cloud: '.($err ?: "HTTP {$httpCode} {$resp}")], 502);
     }
 
     jsonResponse(['status' => 'synced', 'cloud_response' => json_decode((string) $resp, true)]);
@@ -288,9 +288,9 @@ if ($path === '/api/proctor/sync-cloud' && $method === 'POST') {
 // ---------- STATIC HTML PAGES ----------
 if ($path === '/proctor') {
     header('Content-Type: text/html; charset=UTF-8');
-    readfile(__DIR__ . '/proctor.html');
+    readfile(__DIR__.'/proctor.html');
     exit;
 }
 
 header('Content-Type: text/html; charset=UTF-8');
-readfile(__DIR__ . '/index.html');
+readfile(__DIR__.'/index.html');
