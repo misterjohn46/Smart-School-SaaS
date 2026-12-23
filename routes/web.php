@@ -24,6 +24,7 @@ use App\Http\Controllers\CorrespondenceController;
 use App\Http\Controllers\CounselingSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DutyScheduleController;
 use App\Http\Controllers\ExtracurricularController;
 use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\FinanceController;
@@ -475,6 +476,26 @@ Route::middleware(['auth', $roleFrontOffice])->group(function () {
     Route::post('/front-office/facilities/loans/{id}/approve', [FacilityController::class, 'approveLoan'])->name('front-office.facilities.loans.approve');
     Route::post('/front-office/facilities/loans/{id}/reject', [FacilityController::class, 'rejectLoan'])->name('front-office.facilities.loans.reject');
     Route::post('/front-office/facilities/loans/{id}/return', [FacilityController::class, 'returnLoan'])->name('front-office.facilities.loans.return');
+});
+
+/*
+| Jadwal Piket & Guru Pengganti Otomatis
+*/
+Route::middleware(['auth', $roleAcademicStaff])->group(function () {
+    Route::get('/academic/duty', [DutyScheduleController::class, 'index'])->name('academic.duty.index');
+    Route::get('/academic/duty/export-pdf', [DutyScheduleController::class, 'exportPdf'])->name('academic.duty.export-pdf');
+    Route::post('/academic/duty/substitutes/{id}/status', [DutyScheduleController::class, 'updateSubstituteStatus'])->name('academic.duty.substitutes.status');
+});
+
+Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
+    Route::post('/academic/duty', [DutyScheduleController::class, 'storeDuty'])->name('academic.duty.store');
+    Route::delete('/academic/duty/{id}', [DutyScheduleController::class, 'destroyDuty'])->name('academic.duty.destroy');
+    Route::post('/academic/duty/substitutes', [DutyScheduleController::class, 'storeSubstitute'])->name('academic.duty.substitutes.store');
+    Route::delete('/academic/duty/substitutes/{id}', [DutyScheduleController::class, 'destroySubstitute'])->name('academic.duty.substitutes.destroy');
+});
+
+Route::middleware(['auth', $roleFrontOffice])->group(function () {
+    // placeholder closed below
 });
 
 // Verifikasi publik keaslian surat via kode / QR

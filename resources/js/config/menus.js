@@ -1,6 +1,7 @@
 export const teacherMenus = [
     { label: 'Dashboard Guru', route: 'dashboard', icon: 'home', mobileLabel: 'Beranda' },
     { label: 'Jadwal Mengajar', route: 'academic.schedules', icon: 'calendar', mobileLabel: 'Jadwal' },
+    { label: 'Jadwal Piket & Pengganti', route: 'academic.duty.index', icon: 'clipboard' },
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard', mobileLabel: 'Presensi' },
     { label: 'Rekap & Cetak Absen', route: 'attendance.recap.index', icon: 'clipboard-check' },
     { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document', mobileLabel: 'Jurnal' },
@@ -30,6 +31,7 @@ export const adminMenus = [
     { label: 'Honor Guru', route: 'finance.teaching-payroll.index', icon: 'wallet' },
     { label: 'Buku Kas & Neraca', route: 'finance.cashbook.index', icon: 'chart' },
     { label: 'Jadwal Pelajaran', route: 'academic.schedules', icon: 'calendar' },
+    { label: 'Jadwal Piket & Pengganti', route: 'academic.duty.index', icon: 'clipboard' },
     { label: 'Presensi Kelas', route: 'attendance.classroom.index', icon: 'clipboard' },
     { label: 'Rekap & Cetak Absen', route: 'attendance.recap.index', icon: 'clipboard-check' },
     { label: 'Tata Tertib & BK', route: 'counseling.violations.index', icon: 'clipboard-check' },
