@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Central;
 use App\Console\Commands\SslProvisionCommand;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
+use App\Services\ServerHealthService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MaintenanceController extends Controller
 {
-    public function index(): Response
+    public function index(ServerHealthService $health): Response
     {
         $disk = Storage::disk('secure');
         $backups = collect($disk->exists('backups') ? $disk->files('backups') : [])
@@ -56,6 +57,8 @@ class MaintenanceController extends Controller
             'vpsIp' => (string) (config('app.vps_ip') ?: request()->server('SERVER_ADDR') ?: ''),
             'autoSslEnabled' => (bool) config('ssl.enabled', false),
             'autoSslDriver' => (string) config('ssl.driver', 'certbot'),
+            'healthReport' => $health->runChecks(false),
+            'alertChannels' => $health->channelStatus(),
             'flashStatus' => session('status'),
             'flashError' => session('error'),
         ]);
@@ -227,6 +230,27 @@ class MaintenanceController extends Controller
             'output' => $output,
             'ssl' => $ssl,
         ]);
+    }
+
+    public function testHealthAlert(ServerHealthService $health): JsonResponse
+    {
+        $channels = $health->channelStatus();
+        if (! $channels['telegram_configured'] && ! $channels['whatsapp_configured']) {
+            return response()->json([
+                'sent' => false,
+                'message' => 'Belum ada channel alert yang dikonfigurasi. Isi SERVER_ALERT_TELEGRAM_BOT_TOKEN/CHAT_ID atau SERVER_ALERT_WHATSAPP_TO/API_KEY di .env.',
+            ], 409);
+        }
+
+        $msg = '[UJI COBA ALERT] '.config('app.name', 'Smart School SaaS').' — Notifikasi kesehatan server aktif pada '.now()->format('d M Y, H:i').'.';
+        $results = $health->sendMessage($msg);
+        $anySent = collect($results)->contains(fn (array $r): bool => $r['sent']);
+
+        return response()->json([
+            'sent' => $anySent,
+            'results' => $results,
+            'message' => $anySent ? 'Pesan uji coba alert berhasil dikirim.' : 'Gagal mengirim pesan uji coba alert.',
+        ], $anySent ? 200 : 500);
     }
 
     /**

@@ -662,6 +662,7 @@ Route::middleware(['auth', 'role:super_admin'])->prefix('central')->name('centra
     Route::post('/maintenance/installer', [MaintenanceController::class, 'runInstallerAction'])->name('maintenance.installer.action');
     Route::post('/maintenance/domains/verify', [MaintenanceController::class, 'verifyDomain'])->name('maintenance.domains.verify');
     Route::post('/maintenance/domains/provision-ssl', [MaintenanceController::class, 'provisionSsl'])->name('maintenance.domains.provision-ssl');
+    Route::post('/maintenance/health/test-alert', [MaintenanceController::class, 'testHealthAlert'])->name('maintenance.health.test-alert');
 
     // Dashboard Yayasan (Multi-Sekolah)
     Route::get('/foundations', [FoundationDashboardController::class, 'index'])->name('foundations.index');

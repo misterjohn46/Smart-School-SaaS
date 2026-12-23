@@ -15,3 +15,7 @@ Schedule::command('saas:check-subscriptions')
 Schedule::command('db:backup --keep=14')
     ->dailyAt('02:00')
     ->withoutOverlapping();
+
+Schedule::command('monitor:health --notify --check-ssl')
+    ->dailyAt('07:00')
+    ->withoutOverlapping();
