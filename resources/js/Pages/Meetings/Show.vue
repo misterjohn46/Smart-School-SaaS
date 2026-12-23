@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, useForm, router } from '@inertiajs/vue3';
-import { ref, onMounted } from 'vue';
+import { Head, Link, useForm, usePage, router } from '@inertiajs/vue3';
+import { ref, computed, onMounted } from 'vue';
 
 const props = defineProps({
     meeting: Object,
@@ -11,7 +11,18 @@ const props = defineProps({
     attendancesStats: Object,
 });
 
-const activeTab = ref('notes'); // 'notes' | 'attendances' | 'media'
+const page = usePage();
+const canManageMeeting = computed(() => Boolean(page.props.auth?.user?.isAdmin));
+
+const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+const initialTab = params?.get('tab') || (canManageMeeting.value ? 'notes' : 'attendances');
+const activeTab = ref(initialTab); // 'notes' | 'attendances' | 'media'
+
+onMounted(() => {
+    if (params?.get('sign') === '1') {
+        openSignatureModal();
+    }
+});
 
 // Form Notulen & Keputusan
 const notesForm = useForm({
@@ -341,10 +352,10 @@ const submitUploadAttachment = () => {
             <!-- Back & Breadcrumb -->
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <Link
-                    :href="route('academic.meetings.index')"
+                    :href="canManageMeeting ? route('academic.meetings.index') : route('dashboard')"
                     class="text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors flex items-center gap-1.5"
                 >
-                    <span>←</span> Kembali ke Daftar Rapat
+                    <span>←</span> {{ canManageMeeting ? 'Kembali ke Daftar Rapat' : 'Kembali ke Dashboard' }}
                 </Link>
 
                 <span class="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full">
@@ -407,6 +418,7 @@ const submitUploadAttachment = () => {
                     </button>
 
                     <button
+                        v-if="canManageMeeting"
                         @click="openWaModal"
                         class="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
                         title="Siarkan Undangan WhatsApp"
@@ -437,6 +449,7 @@ const submitUploadAttachment = () => {
             <!-- Tab Navigation -->
             <div class="flex border-b border-slate-200">
                 <button
+                    v-if="canManageMeeting"
                     @click="activeTab = 'notes'"
                     :class="[
                         'px-5 py-3 text-xs font-bold flex items-center gap-2 border-b-2 transition-all',

@@ -529,7 +529,7 @@ const todayLessons = computed(() => props.schedule ?? []);
                                     </span>
                                 </div>
                                 <Link
-                                    :href="route('academic.meetings.show', m.id)"
+                                    :href="`${route('academic.meetings.show', m.id)}${m.is_signed ? '?tab=attendances' : '?tab=attendances&sign=1'}`"
                                     class="block w-full py-1.5 rounded-lg text-center text-[11px] font-bold transition"
                                     :class="m.is_signed ? 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100' : 'bg-indigo-600 text-white hover:bg-indigo-700'"
                                 >
