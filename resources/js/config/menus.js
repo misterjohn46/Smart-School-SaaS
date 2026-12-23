@@ -6,12 +6,10 @@ export const teacherMenus = [
     { label: 'Jurnal Mengajar', route: 'academic.journals.index', icon: 'document', mobileLabel: 'Jurnal' },
     { label: 'Materi & LMS', route: 'academic.learning.index', icon: 'book-open' },
     { label: 'Penilaian Siswa', route: 'academic.grades.index', icon: 'chart' },
-    { label: 'Buku Rapor & Leger', route: 'academic.reports.index', icon: 'document' },
     { label: 'Ekstrakurikuler', route: 'academic.extracurriculars.index', icon: 'users' },
     { label: 'CBT Ujian Online', route: 'academic.cbt.index', icon: 'desktop' },
     { label: 'Tata Tertib Siswa', route: 'counseling.violations.index', icon: 'clipboard-check' },
     { label: 'Buku Penghubung', route: 'parent-book.index', icon: 'document' },
-    { label: 'Rapat & BAP Digital', route: 'academic.meetings.index', icon: 'document' },
 ];
 
 export const adminMenus = [
