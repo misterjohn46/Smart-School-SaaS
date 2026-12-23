@@ -4,7 +4,7 @@
 > **Arsitektur Utama:** Single-Database Multi-Tenancy (`stancl/tenancy` v3 + `tenant_id` & `BelongsToSchool` / `TenantScope`)  
 > **Mesin CBT:** Terintegrasi di server utama + API Sinkronisasi Node Terpisah / Semi-Offline LAN (gaya ANBK)  
 > **Frontend Nyata:** Inertia 2 + Vue 3 (`<script setup>`) + Tailwind CSS 3 + Vite (Client & SSR)  
-> **Status:** **Seluruh Fase 1–7 fitur inti sudah selesai & ter-deploy** (termasuk Exambro APK kiosk mode, Node CBT LAN standalone, dan Auto-SSL Certbot/Caddy opt-in).
+> **Status:** **Seluruh Fase 1–8 sudah selesai & ter-deploy di produksi** (termasuk Exambro APK `v0.4.0`, Node CBT LAN standalone, Auto-SSL Certbot/Caddy opt-in, modul Yayasan & TU, Alert Kesehatan Server, Jadwal Piket & Pengganti, serta Jadwal Pengawas Ujian).
 >
 > Legenda: `[x]` selesai · `[~]` sebagian / API siap · `[ ]` belum
 
@@ -85,3 +85,13 @@
 - [x] Buku tamu digital & mode kiosk lobi + foto/TTD WebP
 - [x] Manajemen rapat, undangan WA, daftar hadir TTD kanvas, notulen & BAP PDF
 - [x] **Sistem & Maintenance (`/central/maintenance`):** backup database otomatis harian (`db:backup` 02:00) + UI download/hapus, **Web Installer Readiness Wizard**, & alat verifikasi DNS CNAME/SSL
+
+### [Fase 8] Ekspansi Yayasan, Tata Usaha (TU) & Monitoring Produksi
+- [x] **Persuratan Digital & Verifikasi Publik (`/front-office/correspondence` & `/verifikasi-surat/{token}`):** penomoran otomatis surat masuk/keluar, disposisi berjenjang, lampiran privat (`secure` disk), template & PDF surat/buku agenda, serta kode verifikasi publik
+- [x] **Buku Penghubung (`/parent-book` & `/portal/orangtua/buku-penghubung`):** thread komunikasi dua arah Wali Kelas/BK ↔ Orang Tua per siswa dengan status baca & isolasi kepemilikan anak
+- [x] **Sarpras / Inventaris & Peminjaman Ruang (`/front-office/facilities`):** pendataan aset BOS/Yayasan/Komite/Hibah, kode otomatis, peminjaman ruang/alat anti-bentrok, pengembalian otomatis perbarui kondisi rusak, dan PDF audit landscape A4
+- [x] **Dashboard Yayasan Multi-Sekolah (`/central/foundations`):** agregat lintas unit sekolah (siswa, guru, penerimaan & tunggakan SPP, nilai aset, arsip surat), sinkronisasi unit, dan laporan eksekutif PDF
+- [x] **Alert Kesehatan Server WA/Telegram (`/central/maintenance`):** `php artisan monitor:health --notify --check-ssl` harian pukul 07:00 (DB, disk VPS, umur backup, `failed_jobs`, SSL domain) + tombol uji kirim alert
+- [x] **Jadwal Piket & Guru Pengganti Otomatis (`/academic/duty`):** roster piket mingguan, penunjukan guru pengganti dengan auto-fill dari `lesson_schedules`, cegah duplikat, opsi notif WA Starsender, & PDF
+- [x] **Jadwal Pengawas Ujian Khusus (`/academic/cbt/proctors`):** jadwal pengawas PTS/PAS/US/ANBK tertaut `CbtExam`, deteksi bentrok ruang & bentrok jam guru, ganti pengawas, absensi hadir, pintasan Live Monitor CBT, opsi notif WA Starsender, & PDF
+- [x] **Pemisahan Sidebar Guru vs Admin (`resources/js/config/menus.js`):** menu admin tidak lagi tampil di navigasi Guru, serta perbaikan render LaTeX/Arab/gambar di `GradeSubmission.vue`
