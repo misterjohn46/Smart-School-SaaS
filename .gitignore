@@ -1,0 +1,9 @@
+# Deploy branch ignore list (vendor/ and public/build/ are intentionally tracked)
+/.env
+/.env.*
+/storage/
+/public/storage
+/public/hot
+/node_modules/
+/bootstrap/cache/*.php
+*.log
