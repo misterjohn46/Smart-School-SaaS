@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Classroom;
 use App\Models\Department;
+use App\Models\Extracurricular;
 use App\Models\PpdbBatch;
 use App\Models\SchoolAnnouncement;
 use App\Models\SchoolWebsite;
@@ -60,19 +61,89 @@ class SchoolWebsiteController extends Controller
             ->get()
             ->map(fn (SchoolAnnouncement $post): array => $this->transformPublicPost($post));
 
+        $achievements = SchoolAnnouncement::with('author')
+            ->where('visibility', 'public')
+            ->where('is_published', true)
+            ->where('post_type', 'prestasi')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->limit(4)
+            ->get()
+            ->map(fn (SchoolAnnouncement $post): array => $this->transformPublicPost($post));
+
+        $achievementsCount = SchoolAnnouncement::where('visibility', 'public')
+            ->where('is_published', true)
+            ->where('post_type', 'prestasi')
+            ->count();
+
+        $upcomingAgenda = SchoolAnnouncement::where('visibility', 'public')
+            ->where('is_published', true)
+            ->whereNotNull('event_date')
+            ->whereDate('event_date', '>=', now()->toDateString())
+            ->orderBy('event_date')
+            ->limit(4)
+            ->get()
+            ->map(fn (SchoolAnnouncement $post): array => [
+                'id' => $post->id,
+                'title' => $post->title,
+                'slug' => $post->slug,
+                'event_date_formatted' => $post->event_date?->translatedFormat('d M Y') ?? '-',
+                'event_day' => $post->event_date?->format('d') ?? '--',
+                'event_month' => $post->event_date?->translatedFormat('M') ?? '',
+                'post_type' => $post->post_type ?: 'pengumuman',
+            ])
+            ->values();
+
+        $extracurriculars = Extracurricular::where('is_active', true)
+            ->withCount('members')
+            ->orderBy('name')
+            ->limit(8)
+            ->get(['id', 'name', 'code', 'coach_name', 'schedule', 'description']);
+
+        $galleryItems = collect();
+        if (! empty($website['hero_image_url'])) {
+            $galleryItems->push([
+                'title' => $website['school_name'],
+                'category' => 'Lingkungan Sekolah',
+                'image_url' => $website['hero_image_url'],
+            ]);
+        }
+        SchoolAnnouncement::where('visibility', 'public')
+            ->where('is_published', true)
+            ->whereNotNull('cover_image')
+            ->orderByDesc('published_at')
+            ->limit(8)
+            ->get()
+            ->each(function (SchoolAnnouncement $post) use ($galleryItems): void {
+                $url = $this->mediaUrl($post->cover_image);
+                if ($url) {
+                    $galleryItems->push([
+                        'title' => $post->title,
+                        'category' => ucfirst($post->post_type ?: 'kegiatan'),
+                        'image_url' => $url,
+                    ]);
+                }
+            });
+
         $stats = [
             'students_count' => StudentProfile::count(),
             'teachers_count' => TeacherProfile::count(),
             'departments_count' => $departments->count(),
             'classrooms_count' => Classroom::count(),
+            'achievements_count' => $achievementsCount,
+            'extracurriculars_count' => $extracurriculars->count(),
         ];
 
         return Inertia::render('Public/SchoolLanding', [
             'website' => $website,
             'stats' => $stats,
             'departments' => $departments,
+            'extracurriculars' => $extracurriculars,
             'activePpdbBatches' => $activePpdbBatches,
             'announcements' => $announcements,
+            'achievements' => $achievements,
+            'upcomingAgenda' => $upcomingAgenda,
+            'gallery' => $galleryItems->take(8)->values()->all(),
             'canLogin' => Route::has('login'),
         ]);
     }
