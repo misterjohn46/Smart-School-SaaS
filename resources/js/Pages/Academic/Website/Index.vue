@@ -17,10 +17,38 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    galleryItems: {
+        type: Array,
+        default: () => [],
+    },
     stats: Object,
 });
 
-const activeTab = ref('posts'); // 'posts' | 'profile'
+const activeTab = ref('posts'); // 'posts' | 'gallery' | 'profile'
+
+const galleryForm = useForm({
+    title: '',
+    category: 'fasilitas',
+    image: null,
+});
+
+const submitGallery = () => {
+    galleryForm.post(route('academic.website.gallery.store'), {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            galleryForm.reset('title', 'image');
+        },
+    });
+};
+
+const deleteGalleryItem = (item) => {
+    if (confirm(`Hapus foto "${item.title}" dari galeri?`)) {
+        router.delete(route('academic.website.gallery.destroy', item.id), {
+            preserveScroll: true,
+        });
+    }
+};
 const postSearch = ref('');
 const postTypeFilter = ref('');
 const visibilityFilter = ref('');
@@ -236,6 +264,17 @@ const getPostTypeBadge = (type) => {
                     Berita, Kegiatan & Pengumuman ({{ posts.length }})
                 </button>
                 <button
+                    @click="activeTab = 'gallery'"
+                    :class="[
+                        'px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm',
+                        activeTab === 'gallery'
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+                    ]"
+                >
+                    Galeri Fasilitas &amp; Kegiatan ({{ galleryItems.length }})
+                </button>
+                <button
                     @click="activeTab = 'profile'"
                     :class="[
                         'px-4 py-2 rounded-xl text-xs font-bold transition shadow-sm',
@@ -331,6 +370,84 @@ const getPostTypeBadge = (type) => {
             </div>
 
             <!-- ======================== TAB 2: PROFIL WEBSITE & CUSTOM DOMAIN ======================== -->
+            <!-- ======================== TAB 2: GALERI FASILITAS & KEGIATAN ======================== -->
+            <div v-show="activeTab === 'gallery'" class="space-y-5">
+                <form @submit.prevent="submitGallery" class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs">
+                    <div class="md:col-span-4">
+                        <label class="block font-semibold text-slate-700 mb-1">Judul / Keterangan Foto *</label>
+                        <input
+                            v-model="galleryForm.title"
+                            required
+                            type="text"
+                            placeholder="Contoh: Laboratorium Komputer"
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900 focus:bg-white focus:border-indigo-500"
+                        />
+                        <div v-if="galleryForm.errors.title" class="text-rose-600 mt-0.5">{{ galleryForm.errors.title }}</div>
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">Kategori *</label>
+                        <select v-model="galleryForm.category" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-900">
+                            <option value="fasilitas">Fasilitas Sekolah</option>
+                            <option value="kegiatan">Kegiatan Siswa</option>
+                            <option value="prestasi">Dokumentasi Prestasi</option>
+                            <option value="lingkungan">Lingkungan / Gedung</option>
+                        </select>
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block font-semibold text-slate-700 mb-1">File Foto (maks. 4 MB) *</label>
+                        <input
+                            type="file"
+                            accept="image/*"
+                            required
+                            @change="(e) => (galleryForm.image = e.target.files?.[0] || null)"
+                            class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold"
+                        />
+                        <div v-if="galleryForm.errors.image" class="text-rose-600 mt-0.5">{{ galleryForm.errors.image }}</div>
+                    </div>
+                    <div class="md:col-span-2">
+                        <button
+                            type="submit"
+                            :disabled="galleryForm.processing"
+                            class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold shadow-sm transition"
+                        >
+                            {{ galleryForm.processing ? 'Mengunggah...' : '+ Upload Foto' }}
+                        </button>
+                    </div>
+                </form>
+
+                <div v-if="galleryItems.length === 0" class="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center text-xs text-slate-400">
+                    Belum ada foto galeri khusus. Unggah foto ruang kelas, laboratorium, perpustakaan, atau kegiatan di form atas untuk tampil di halaman depan sekolah.
+                </div>
+
+                <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                    <div
+                        v-for="item in galleryItems"
+                        :key="item.id"
+                        class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between"
+                    >
+                        <div class="aspect-[4/3] bg-slate-100 overflow-hidden">
+                            <img :src="item.image_url" :alt="item.title" class="w-full h-full object-cover" />
+                        </div>
+                        <div class="p-3 space-y-2 text-xs">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                    {{ item.category }}
+                                </span>
+                                <p class="font-bold text-slate-900 mt-1 line-clamp-2">{{ item.title }}</p>
+                            </div>
+                            <button
+                                type="button"
+                                @click="deleteGalleryItem(item)"
+                                class="w-full py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px] transition"
+                            >
+                                Hapus Foto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ======================== TAB 3: PROFIL WEBSITE & DOMAIN ======================== -->
             <div v-show="activeTab === 'profile'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <form @submit.prevent="submitProfile" class="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-5 text-xs">
                     <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">Identitas & Konten Landing Page Sekolah</h3>

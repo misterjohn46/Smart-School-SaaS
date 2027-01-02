@@ -305,6 +305,8 @@ Route::middleware(['auth', $roleAcademicAdmin])->group(function () {
     Route::post('/academic/website/posts', [SchoolWebsiteController::class, 'storePost'])->name('academic.website.posts.store');
     Route::post('/academic/website/posts/{id}', [SchoolWebsiteController::class, 'updatePost'])->name('academic.website.posts.update');
     Route::delete('/academic/website/posts/{id}', [SchoolWebsiteController::class, 'destroyPost'])->name('academic.website.posts.destroy');
+    Route::post('/academic/website/gallery', [SchoolWebsiteController::class, 'storeGalleryItem'])->name('academic.website.gallery.store');
+    Route::delete('/academic/website/gallery/{id}', [SchoolWebsiteController::class, 'destroyGalleryItem'])->name('academic.website.gallery.destroy');
 
     // Pengaturan Integrasi WhatsApp (Starsender) & Payment Gateway (Midtrans)
     Route::get('/settings/integrations', [SchoolIntegrationController::class, 'index'])->name('settings.integrations.index');

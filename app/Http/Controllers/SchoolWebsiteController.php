@@ -9,6 +9,7 @@ use App\Models\Department;
 use App\Models\Extracurricular;
 use App\Models\PpdbBatch;
 use App\Models\SchoolAnnouncement;
+use App\Models\SchoolGalleryItem;
 use App\Models\SchoolWebsite;
 use App\Models\StudentProfile;
 use App\Models\TeacherProfile;
@@ -101,29 +102,46 @@ class SchoolWebsiteController extends Controller
             ->get(['id', 'name', 'code', 'coach_name', 'schedule', 'description']);
 
         $galleryItems = collect();
-        if (! empty($website['hero_image_url'])) {
+        SchoolGalleryItem::where('is_published', true)
+            ->latest('id')
+            ->limit(12)
+            ->get()
+            ->each(function (SchoolGalleryItem $item) use ($galleryItems): void {
+                $url = $this->mediaUrl($item->image_path);
+                if ($url) {
+                    $galleryItems->push([
+                        'title' => $item->title,
+                        'category' => ucfirst($item->category),
+                        'image_url' => $url,
+                    ]);
+                }
+            });
+
+        if ($galleryItems->count() < 8 && ! empty($website['hero_image_url'])) {
             $galleryItems->push([
                 'title' => $website['school_name'],
                 'category' => 'Lingkungan Sekolah',
                 'image_url' => $website['hero_image_url'],
             ]);
         }
-        SchoolAnnouncement::where('visibility', 'public')
-            ->where('is_published', true)
-            ->whereNotNull('cover_image')
-            ->orderByDesc('published_at')
-            ->limit(8)
-            ->get()
-            ->each(function (SchoolAnnouncement $post) use ($galleryItems): void {
-                $url = $this->mediaUrl($post->cover_image);
-                if ($url) {
-                    $galleryItems->push([
-                        'title' => $post->title,
-                        'category' => ucfirst($post->post_type ?: 'kegiatan'),
-                        'image_url' => $url,
-                    ]);
-                }
-            });
+        if ($galleryItems->count() < 8) {
+            SchoolAnnouncement::where('visibility', 'public')
+                ->where('is_published', true)
+                ->whereNotNull('cover_image')
+                ->orderByDesc('published_at')
+                ->limit(8)
+                ->get()
+                ->each(function (SchoolAnnouncement $post) use ($galleryItems): void {
+                    $url = $this->mediaUrl($post->cover_image);
+                    if ($url) {
+                        $galleryItems->push([
+                            'title' => $post->title,
+                            'category' => ucfirst($post->post_type ?: 'kegiatan'),
+                            'image_url' => $url,
+                        ]);
+                    }
+                });
+        }
 
         $stats = [
             'students_count' => StudentProfile::count(),
@@ -286,11 +304,22 @@ class SchoolWebsiteController extends Controller
             'news_count' => $posts->whereIn('post_type', ['berita', 'kegiatan', 'prestasi'])->count(),
         ];
 
+        $galleryItems = SchoolGalleryItem::latest('id')
+            ->get()
+            ->map(fn (SchoolGalleryItem $item): array => [
+                'id' => $item->id,
+                'title' => $item->title,
+                'category' => $item->category,
+                'image_url' => $this->mediaUrl($item->image_path),
+                'is_published' => (bool) $item->is_published,
+            ]);
+
         return Inertia::render('Academic/Website/Index', [
             'website' => $website,
             'domains' => $domains,
             'vpsIp' => (string) (config('app.vps_ip') ?: $request->server('SERVER_ADDR') ?: '38.47.176.199'),
             'posts' => $posts,
+            'galleryItems' => $galleryItems,
             'stats' => $stats,
         ]);
     }
@@ -553,6 +582,57 @@ class SchoolWebsiteController extends Controller
         }
 
         return $payload;
+    }
+
+    /**
+     * Upload Foto Galeri Fasilitas / Kegiatan Sekolah.
+     */
+    public function storeGalleryItem(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:160'],
+            'category' => ['required', 'in:fasilitas,kegiatan,prestasi,lingkungan'],
+            'image' => ['required', 'image', 'max:4096'],
+        ]);
+
+        $path = WebpImage::storeUpload($request->file('image'), 'website/gallery', 'public', 'image');
+
+        $tenantId = (function_exists('tenant') && tenant())
+            ? (string) tenant('id')
+            : (auth()->user()?->tenant_id ? (string) auth()->user()->tenant_id : null);
+
+        SchoolGalleryItem::create([
+            'tenant_id' => $tenantId,
+            'title' => $validated['title'],
+            'category' => $validated['category'],
+            'image_path' => $path,
+            'is_published' => true,
+        ]);
+
+        return back()->with('status', 'Foto galeri berhasil diunggah!');
+    }
+
+    /**
+     * Hapus Foto Galeri Sekolah.
+     */
+    public function destroyGalleryItem(int|string $id): RedirectResponse
+    {
+        $tenantId = (function_exists('tenant') && tenant())
+            ? (string) tenant('id')
+            : (auth()->user()?->tenant_id ? (string) auth()->user()->tenant_id : null);
+
+        $item = SchoolGalleryItem::query()
+            ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+            ->where('id', $id)
+            ->firstOrFail();
+
+        if ($item->image_path !== '') {
+            Storage::disk('public')->delete($item->image_path);
+        }
+
+        $item->delete();
+
+        return back()->with('status', 'Foto galeri berhasil dihapus.');
     }
 
     private function mediaUrl(?string $path): ?string
